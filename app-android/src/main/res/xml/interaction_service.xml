@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="jav.javy.android.JavySessionService"
+    android:recognitionService="jav.javy.android.JavyRecognitionService"
+    android:settingsActivity="jav.javy.android.MainActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="true" />

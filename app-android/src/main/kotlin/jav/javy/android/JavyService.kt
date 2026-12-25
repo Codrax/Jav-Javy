@@ -1,0 +1,100 @@
+package jav.javy.android
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import jav.brain.android.BrainHolder
+import jav.dcm.android.DcmHolder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import jav.va.android.EngineHolder as VaHolder
+import jav.vpu.android.EngineHolder as VpuHolder
+
+/**
+ * Runs every bundled module: voice activation (mic), the VPU, the brain and device control. One foreground service,
+ * one notification, which is also the "Jav is listening" sign (with an on / off action).
+ */
+class JavyService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    override fun onCreate() {
+        super.onCreate()
+        val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or (if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
+        ServiceCompat.startForeground(this, ID, notification(this), types)
+        running = true
+        VpuHolder.start(this)
+        BrainHolder.start(this)
+        if (mic) VaHolder.start(this)
+        DcmHolder.onAction = { refresh(it) }
+        DcmHolder.startLinked(this)
+        val javy = JavyRuntime.get(this)
+        scope.launch { javy.settings.collect { refresh(this@JavyService) } }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_TOGGLE -> JavyRuntime.get(this).let { it.setListening(!it.settings.value.listening) }
+            ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        running = false
+        scope.cancel()
+        VaHolder.stop()
+        VpuHolder.stop()
+        BrainHolder.stop()
+        DcmHolder.stopLinked(this)
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        private const val ID = 7700
+        private const val CHANNEL = "javy"
+        const val ACTION_TOGGLE = "jav.javy.TOGGLE"
+        const val ACTION_STOP = "jav.javy.STOP"
+        @Volatile var running = false
+            private set
+
+        fun start(ctx: Context) = ContextCompat.startForegroundService(ctx, Intent(ctx, JavyService::class.java))
+
+        fun refresh(ctx: Context) {
+            if (running) ctx.getSystemService(NotificationManager::class.java).notify(ID, notification(ctx))
+        }
+
+        private fun notification(ctx: Context): Notification {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(CHANNEL) == null)
+                nm.createNotificationChannel(NotificationChannel(CHANNEL, "Jav", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+            val listening = JavyRuntime.get(ctx).settings.value.listening
+            val last = DcmHolder.engine(ctx).actions.value.firstOrNull()
+            val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val toggle = PendingIntent.getService(ctx, 1, Intent(ctx, JavyService::class.java).setAction(ACTION_TOGGLE), PendingIntent.FLAG_IMMUTABLE)
+            return NotificationCompat.Builder(ctx, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setContentTitle(if (listening) "Jav is listening" else "Jav isn't listening")
+                .setContentText(last?.let { "Last done here: ${it.action}" + if (it.ok) "" else " (failed)" } ?: "Say \"Jav\" or open the app")
+                .setOngoing(true).setSilent(true).setContentIntent(open)
+                .addAction(0, if (listening) "Stop listening" else "Listen", toggle)
+                .build()
+        }
+    }
+}

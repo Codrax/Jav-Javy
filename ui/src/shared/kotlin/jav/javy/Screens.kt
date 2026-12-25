@@ -1,0 +1,410 @@
+package jav.javy
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import jav.brain.BrainConfig
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.net.URI
+
+private val Bg = Color(0xFF0B0B10)
+private val CardBg = Color(0xFF17171F)
+
+enum class Page { HOME, SETTINGS, CUSTOMIZE }
+
+/** The dark theme every Javy screen uses. */
+@Composable
+fun JavyTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = darkColorScheme(background = Bg, surface = CardBg)) { content() }
+}
+
+/**
+ * The app: the home screen (blob, live text, answer, type box) with Customize and Settings one tap away.
+ * [blobTopOverride]: the PC dashboard always puts it on top; the phone follows the setting.
+ */
+@Composable
+fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean? = null, page: Page = Page.HOME, onPage: (Page) -> Unit = {}) {
+    var current by remember(page) { mutableStateOf(page) }
+    fun go(p: Page) { current = p; onPage(p) }
+    val settings by javy.settings.collectAsState()
+    JavyTheme {
+        Box(modifier.fillMaxSize().background(Bg)) {
+            when (current) {
+                Page.HOME -> Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) })
+                Page.SETTINGS -> SettingsScreen(javy) { go(Page.HOME) }
+                Page.CUSTOMIZE -> CustomizeScreen(javy) { go(Page.HOME) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomize: () -> Unit) {
+    val settings by javy.settings.collectAsState()
+    val accent = settings.themeColor.asColor()
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+        if (blobTop) listOf(accent.copy(alpha = 0.16f), Bg, Bg) else listOf(Bg, Bg, accent.copy(alpha = 0.16f))))) {
+        Column(Modifier.fillMaxSize().padding(bottom = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val brain by javy.brain.collectAsState()
+                Text(brain?.config?.name ?: "Jav", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                ListeningPill(javy)
+                IconButton(onCustomize) { Icon(Icons.Filled.Face, "Customize", tint = Color.White.copy(alpha = 0.8f)) }
+                IconButton(onSettings) { Icon(Icons.Filled.Settings, "Settings", tint = Color.White.copy(alpha = 0.8f)) }
+            }
+            JavyPanel(javy, blobTop, Modifier.weight(1f).fillMaxWidth().padding(top = if (blobTop) 12.dp else 0.dp), blobSize = 240.dp)
+        }
+    }
+}
+
+/** On / off for the wake word (the same switch as the Quick Settings tile and the tray icon). */
+@Composable
+fun ListeningPill(javy: Javy) {
+    val s by javy.settings.collectAsState()
+    val on = s.listening
+    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) s.themeColor.asColor().copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f))
+        .clickable { javy.setListening(!on) }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) Color(0xFF3DDC97) else Color.Gray))
+        Spacer(Modifier.width(8.dp))
+        Text(if (on) "Listening" else "Not listening", color = Color.White, fontSize = 13.sp)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------- Settings
+
+@Composable
+private fun Screen(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+            Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.fillMaxWidth().widthIn(max = 720.dp)) { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { content() } }
+        }
+    }
+}
+
+@Composable
+fun Section(title: String, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        content()
+    }
+}
+
+@Composable
+fun SwitchRow(title: String, detail: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = if (enabled) Color.White else Color.Gray, fontSize = 16.sp)
+            if (detail != null) Text(detail, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = 17.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked, onChange, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF6E56CF)))
+    }
+}
+
+@Composable
+private fun Choice(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        options.forEach { (value, label) ->
+            val on = value == selected
+            Text(label, color = if (on) Color.Black else Color.White, fontSize = 14.sp,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) Color.White else Color.Transparent)
+                    .clickable { onSelect(value) }.padding(horizontal = 14.dp, vertical = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(javy: Javy, onBack: () -> Unit) = Screen("Settings", onBack) {
+    val s by javy.settings.collectAsState()
+    val vaEngine by javy.va.collectAsState()
+    val vpuEngine by javy.vpu.collectAsState()
+    val brain by javy.brain.collectAsState()
+    val dcm by javy.dcm.collectAsState()
+
+    Section("Javy") {
+        SwitchRow("Listening", "Wake word on. Off frees the mic; you can still type or tap the blob.", s.listening) { javy.setListening(it) }
+        SwitchRow("Wake chime", "A soft crystal sound when Jav wakes up.", s.chime) { on ->
+            javy.updateSettings { it.copy(chime = on) }
+            if (on) runCatching { javy.platform.playChime() }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (javy.platform.kind == "android") "Blob position" else "Blob position (dashboard)", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Choice(listOf("bottom" to "Bottom", "top" to "Top"), s.blobPosition) { p -> javy.updateSettings { it.copy(blobPosition = p) } }
+        }
+    }
+
+    vaEngine?.let { e ->
+        val va by e.config.collectAsState()
+        Section("Voice") {
+            var thr by remember(va) { mutableStateOf(va.thresholdFor("jav")) }
+            Text("Wake word sensitivity: ${((1 - thr) * 100).toInt()} %", color = Color.White, fontSize = 15.sp)
+            Text("Higher wakes more easily, and more often by mistake.", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+            Slider(1 - thr, { thr = 1 - it }, valueRange = 0.05f..0.7f, onValueChangeFinished = {
+                val c = va.copy(wakeThreshold = thr, wakeThresholds = va.wakeThresholds.mapValues { thr } + ("jav" to thr))
+                e.updateConfig(c); javy.platform.saveVa(c)
+            })
+            var follow by remember(va) { mutableStateOf(va.continuationWindowMs / 1000f) }
+            Text("Follow-up window: ${follow.toInt()} s", color = Color.White, fontSize = 15.sp)
+            Text("How long Jav keeps listening after answering, without the wake word.", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+            Slider(follow, { follow = it }, valueRange = 5f..60f, onValueChangeFinished = {
+                val c = va.copy(continuationWindowMs = (follow * 1000).toLong()); e.updateConfig(c); javy.platform.saveVa(c)
+            })
+        }
+    }
+
+    vpuEngine?.let { e ->
+        val vpu by e.config.collectAsState()
+        Section("Speech recognition") {
+            SwitchRow("Faster finals", "Final transcripts in the quick live mode: ~4× faster on a phone, a bit worse on letters and numbers.", vpu.fastFinals) { on ->
+                val c = vpu.copy(fastFinals = on); e.updateConfig(c); javy.platform.saveVpu(c)
+            }
+            var lang by remember(vpu) { mutableStateOf(vpu.language) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(lang, { lang = it }, Modifier.weight(1f), label = { Text("Language (en, ro, auto…)") }, singleLine = true)
+                SaveButton(lang != vpu.language) { val c = vpu.copy(language = lang.trim().lowercase().ifEmpty { "en" }); e.updateConfig(c); javy.platform.saveVpu(c) }
+            }
+        }
+    }
+
+    val tick by javy.configTick.collectAsState()
+    brain?.let { b ->
+        val cfg = remember(tick, b) { b.config }
+        Section("Brain") {
+            var processor by remember(cfg) { mutableStateOf(cfg.model.processor) }
+            var model by remember(cfg) { mutableStateOf(cfg.model.path) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Processor", color = Color.White, fontSize = 16.sp)
+                    Text("Model: ${b.llm.name}", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+                }
+                Dropdown(javy.platform.processors, processor) { processor = it }
+            }
+            OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), label = { Text("Model file") }, singleLine = true)
+            SaveButton(processor != cfg.model.processor || model != cfg.model.path, "Save and reload") {
+                javy.saveBrain(cfg.copy(model = cfg.model.copy(processor = processor, path = model.trim())), restart = true)
+            }
+        }
+        Section("Proxy") {
+            var url by remember(cfg) { mutableStateOf(cfg.capUrl) }
+            var pw by remember(cfg) { mutableStateOf(cfg.capPassword) }
+            var pin by remember(cfg) { mutableStateOf(cfg.capFingerprint) }
+            val linked by javy.platform.brainLinked.collectAsState()
+            val dcmLink = dcm?.linkState?.collectAsState()?.value
+            Text("Jav: " + when (linked) { true -> "linked"; false -> "not linked"; null -> "no proxy" } +
+                "   ·   Device control: " + if (dcmLink?.connected == true) "linked" else "not linked", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+            OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Address (https://host:7720)") }, singleLine = true)
+            OutlinedTextField(pw, { pw = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+            OutlinedTextField(pin, { pin = it }, Modifier.fillMaxWidth(), label = { Text("Certificate fingerprint (optional)") }, singleLine = true)
+            SaveButton(url != cfg.capUrl || pw != cfg.capPassword || pin != cfg.capFingerprint, "Save and reconnect") {
+                javy.saveBrain(cfg.copy(capUrl = url.trim(), capPassword = pw, capFingerprint = pin.trim()), restart = true)
+                // Device control links to the same proxy.
+                runCatching { URI(url.trim()) }.getOrNull()?.let { u ->
+                    dcm?.let { d -> d.updateConfig(d.config.value.copy(proxyHost = u.host.orEmpty(), proxyPort = u.port.takeIf { it > 0 } ?: 7720)) }
+                }
+            }
+        }
+    }
+
+    dcm?.let { d ->
+        val version by d.capsVersion.collectAsState()
+        val cfg by d.config.collectAsState()
+        val caps = remember(version, cfg) { d.capabilityInfo() }
+        Section("What Jav may do on this device") {
+            caps.forEach { c ->
+                SwitchRow(c.title, if (!c.available) "Unavailable here" else c.description, c.enabled, enabled = c.available) { d.setEnabled(c.id, it) }
+            }
+        }
+    }
+
+    javy.platform.ExtraSettings()
+}
+
+@Composable
+private fun SaveButton(enabled: Boolean, label: String = "Save", onClick: () -> Unit) {
+    Button(onClick, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text(label) }
+}
+
+@Composable
+private fun Dropdown(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton({ open = true }) { Text(selected.uppercase(), color = Color.White) }
+        DropdownMenu(open, { open = false }) {
+            options.forEach { o -> DropdownMenuItem({ Text(o.uppercase()) }, { onSelect(o); open = false }) }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------- Customize
+
+@Composable
+private fun CustomizeScreen(javy: Javy, onBack: () -> Unit) = Screen("Customize", onBack) {
+    val s by javy.settings.collectAsState()
+    val brain by javy.brain.collectAsState()
+    val vaEngine by javy.va.collectAsState()
+    val snap by javy.vaSnapshot.collectAsState()
+
+    Section("Colour") {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            Blob(0.35f, Phase.IDLE, s.themeColor.asColor(), Modifier.size(150.dp))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            ThemeColors.forEach { (c, name) ->
+                val on = c == s.themeColor
+                Box(Modifier.size(34.dp).clip(CircleShape).background(c.asColor())
+                    .border(if (on) 3.dp else 0.dp, Color.White, CircleShape).clickable { javy.updateSettings { it.copy(themeColor = c) } },
+                    contentAlignment = Alignment.Center) {
+                    if (on) Icon(Icons.Filled.Check, name, tint = Color.Black.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+
+    val tick by javy.configTick.collectAsState()
+    brain?.let { b ->
+        val cfg = remember(tick, b) { b.config }
+        Section("Who Jav is") {
+            var name by remember(cfg) { mutableStateOf(cfg.name) }
+            var gender by remember(cfg) { mutableStateOf(cfg.gender) }
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
+            Text("Gender", color = Color.White, fontSize = 16.sp)
+            Choice(listOf("" to "Not set", "male" to "Male", "female" to "Female", "neutral" to "Neutral"), gender) { gender = it }
+            Text("Changes how Jav talks about itself. Its own voice comes later.", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+            SaveButton(name.trim() != cfg.name || gender != cfg.gender) {
+                javy.saveBrain(cfg.copy(name = name.trim().ifEmpty { "Jav" }, gender = gender), restart = false)
+            }
+        }
+    }
+
+    vaEngine?.let { e ->
+        val va by e.config.collectAsState()
+        Section("Wake words") {
+            Text("Each wake word is its own trained model; only trained ones can be picked.", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+            snap.wakeLabels.forEach { label ->
+                val on = label !in va.disabledWakeWords
+                val others = snap.wakeLabels.count { it !in va.disabledWakeWords && it != label }
+                SwitchRow(label.replaceFirstChar { it.uppercase() } + if (label == "jav") "  (Jav, Javy, Jav jav, Jarvis)" else "",
+                    if (on && others == 0) "The last one stays on" else null, on, enabled = !(on && others == 0)) { want ->
+                    val c = va.copy(disabledWakeWords = if (want) va.disabledWakeWords - label else va.disabledWakeWords + label)
+                    e.updateConfig(c); javy.platform.saveVa(c)
+                }
+            }
+        }
+    }
+
+    brain?.let { b -> KnowledgeEditor(b) }
+}
+
+/** Personality and facts, read from and saved to the knowledge server through the proxy. */
+@Composable
+private fun KnowledgeEditor(b: jav.brain.Supervisor) {
+    val devices by b.devices.collectAsState()
+    val server = devices.firstOrNull { "knowledge" in it.capabilities && it.connected }
+    val scope = rememberCoroutineScope()
+    var personality by remember { mutableStateOf<String?>(null) }
+    var facts by remember { mutableStateOf<String?>(null) }
+    var loaded by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(server?.uuid) {
+        if (server == null) return@LaunchedEffect
+        val r = b.control(server.uuid, "knowledge.get", JsonObject(emptyMap()))
+        val d = r?.data
+        if (r?.ok == true && d != null) {
+            val p = d["personality"]?.jsonPrimitive?.content.orEmpty()
+            val f = (d["facts"] as? JsonArray)?.joinToString("\n") { it.jsonPrimitive.content }.orEmpty()
+            personality = p; facts = f; loaded = p to f
+        } else status = "Couldn't read: ${r?.error ?: "no answer"}"
+    }
+    Section("Personality") {
+        when {
+            server == null -> Text("The knowledge server isn't connected to the proxy, so personality and facts can't be edited right now.",
+                color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
+            personality == null -> Text(status ?: "Loading…", color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
+            else -> {
+                Text("How Jav talks. Shared by every Jav.", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+                OutlinedTextField(personality!!, { personality = it }, Modifier.fillMaxWidth().height(160.dp))
+            }
+        }
+    }
+    if (server != null && facts != null) Section("What Jav knows about you") {
+        Text("One fact per line. Jav also adds facts on its own when you tell it something worth keeping.", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+        OutlinedTextField(facts!!, { facts = it }, Modifier.fillMaxWidth().height(220.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SaveButton(loaded != (personality to facts)) {
+                scope.launch {
+                    val args = buildJsonObject {
+                        put("personality", JsonPrimitive(personality!!))
+                        put("facts", JsonArray(facts!!.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { JsonPrimitive(it) }))
+                    }
+                    val r = b.control(server.uuid, "knowledge.set", args)
+                    status = if (r?.ok == true) { loaded = personality!! to facts!!; "Saved" } else "Not saved: ${r?.error ?: "no answer"}"
+                }
+            }
+            status?.let { Spacer(Modifier.width(12.dp)); Text(it, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp) }
+        }
+    }
+}
+

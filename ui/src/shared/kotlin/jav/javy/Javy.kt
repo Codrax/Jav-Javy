@@ -1,0 +1,164 @@
+package jav.javy
+
+import androidx.compose.runtime.Composable
+import jav.brain.BrainConfig
+import jav.brain.BrainEvent
+import jav.brain.Supervisor
+import jav.brain.Turn
+import jav.dcm.DcmEngine
+import jav.va.EngineSnapshot
+import jav.va.VaConfig
+import jav.va.VaState
+import jav.va.VoiceActivationEngine
+import jav.vpu.VpuConfig
+import jav.vpu.VpuEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** What differs between the phone and the PC. */
+interface JavyPlatform {
+    /** "android" | "desktop" */
+    val kind: String
+    /** The brain's processor choices (Settings dropdown). */
+    val processors: List<String>
+    fun saveSettings(s: JavySettings)
+    fun saveVa(c: VaConfig)
+    fun saveVpu(c: VpuConfig)
+    /** Persists the brain's config. [restart]: the model or the proxy changed, so the brain is reloaded. */
+    fun saveBrain(c: BrainConfig, restart: Boolean)
+    fun playChime()
+    /** Is this Jav linked to the proxy as a device ("ai")? Null = no proxy. */
+    val brainLinked: StateFlow<Boolean?>
+    /** Platform rows at the end of Settings (phone: default assistant, Shizuku). */
+    @Composable fun ExtraSettings() {}
+}
+
+/** The blob's mood. */
+enum class Phase { OFF, IDLE, LISTENING, THINKING }
+
+/**
+ * The bundled modules seen as one assistant: voice activation (mic, wake word), the VPU (speech to text), the brain
+ * and device control. They still talk to each other over their localhost sockets, exactly as the separate apps do;
+ * this class only reads their state for the UI and sends what the owner types or toggles.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class Javy(
+    initial: JavySettings,
+    val platform: JavyPlatform,
+    val va: StateFlow<VoiceActivationEngine?>,
+    val vpu: StateFlow<VpuEngine?>,
+    val brain: StateFlow<Supervisor?>,
+    val dcm: StateFlow<DcmEngine?>,
+) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val _settings = MutableStateFlow(initial)
+    val settings: StateFlow<JavySettings> = _settings.asStateFlow()
+
+    val vaSnapshot: StateFlow<EngineSnapshot> = va.flatMapLatest { it?.snapshot ?: flowOf(EngineSnapshot()) }
+        .stateIn(scope, SharingStarted.Eagerly, EngineSnapshot())
+    val turns: StateFlow<List<Turn>> = brain.flatMapLatest { it?.turns ?: flowOf(emptyList()) }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val live: StateFlow<BrainEvent?> = brain.flatMapLatest { it?.live ?: flowOf(null) }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+    private val brainState: StateFlow<String> = brain.flatMapLatest { it?.state ?: flowOf("starting") }
+        .stateIn(scope, SharingStarted.Eagerly, "starting")
+
+    /** Mic level 0..1 (≈ −60 dB → 0, −10 dB → 1). */
+    val level: StateFlow<Float> = vaSnapshot.map { ((it.levelDb + 60f) / 50f).coerceIn(0f, 1f) }
+        .stateIn(scope, SharingStarted.Eagerly, 0f)
+
+    val phase: StateFlow<Phase> = combine(vaSnapshot, brainState, settings) { s, b, set ->
+        when {
+            b == "thinking" || b == "acting" || b == "waiting" -> Phase.THINKING
+            s.state != VaState.LISTENING -> Phase.LISTENING
+            !set.listening || !s.running -> Phase.OFF
+            else -> Phase.IDLE
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, Phase.IDLE)
+
+    /** The assistant button / a tap on the blob opened a session while "listening" is off: stop again after it. */
+    @Volatile private var listenOnce = false
+
+    init {
+        // The chime: every wake (wake word or the assistant button).
+        scope.launch {
+            var seen = -1
+            vaSnapshot.collect { s ->
+                if (seen >= 0 && s.wakeCount > seen && settings.value.chime) runCatching { platform.playChime() }
+                seen = s.wakeCount
+            }
+        }
+        // "Listening" off: stop the engine as soon as it exists (the mic is released).
+        scope.launch { va.collect { e -> if (e != null && !settings.value.listening) e.stop() } }
+        // A one-off session ended: back to not listening.
+        scope.launch {
+            var sawSession = false
+            vaSnapshot.collect { s ->
+                if (!listenOnce) { sawSession = false; return@collect }
+                if (s.state != VaState.LISTENING) sawSession = true
+                else if (sawSession) {
+                    listenOnce = false; sawSession = false
+                    if (!settings.value.listening) va.value?.stop()
+                }
+            }
+        }
+    }
+
+    fun updateSettings(f: (JavySettings) -> JavySettings) {
+        _settings.update(f)
+        platform.saveSettings(_settings.value)
+    }
+
+    private val _configTick = MutableStateFlow(0)
+    /** Bumped when the brain's config was saved (it's a plain field on the brain, not a flow). */
+    val configTick: StateFlow<Int> = _configTick.asStateFlow()
+
+    fun saveBrain(c: BrainConfig, restart: Boolean) {
+        platform.saveBrain(c, restart)
+        _configTick.update { it + 1 }
+    }
+
+    fun setListening(on: Boolean) {
+        updateSettings { it.copy(listening = on) }
+        val e = va.value ?: return
+        if (on) e.start() else scope.launch { e.stop() }
+    }
+
+    /** Opens a session (assistant button, tap on the blob): Jav listens now, no wake word needed. */
+    fun wake() {
+        val e = va.value ?: return
+        scope.launch {
+            if (!e.isRunning) { listenOnce = true; e.start() }
+            e.manualWake()
+        }
+    }
+
+    /** Typed input: the same as saying it to Jav. */
+    fun send(text: String) {
+        val t = text.trim()
+        if (t.isNotEmpty()) brain.value?.input(t)
+    }
+
+    fun close() { scope.coroutineContext[kotlinx.coroutines.Job]?.cancel() }
+}
+
+/** The turns worth showing (the ones Jav answered or is working on). */
+fun List<Turn>.shown(): List<Turn> = filter { it.status != "not for me" && !it.status.startsWith("dropped") }
+
+val Turn.finished: Boolean get() = status == "done" || status == "error" || status == "not for me" || status.startsWith("dropped")
+
+/** What Jav said last in this turn (its answer when finished). */
+val Turn.answer: String get() = steps.lastOrNull { it.say.isNotBlank() }?.say ?: decision?.say.orEmpty()

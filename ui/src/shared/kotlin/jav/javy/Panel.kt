@@ -1,0 +1,296 @@
+package jav.javy
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import jav.brain.ActionOutcome
+import jav.brain.PlannedAction
+import jav.brain.Turn
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+private val Ink = Color(0xFF15151C)
+private val Muted = Color(0xFF6E6E7A)
+
+/**
+ * Blob + what you say (live) + Jav's answer card + the type box. [blobTop]: the blob above the text (PC overlay,
+ * phone with "top"), else below it (phone default). [onDark]: text colours for a dark background.
+ */
+@Composable
+fun JavyPanel(
+    javy: Javy,
+    blobTop: Boolean,
+    modifier: Modifier = Modifier,
+    blobSize: Dp = 220.dp,
+    onDark: Boolean = true,
+    showInput: Boolean = true,
+    /** Only what's happening now (overlay); the home screen also keeps the last answer. */
+    onlyRecent: Boolean = false,
+    /** Take the whole height (screens) or only what the content needs (the PC overlay). */
+    fill: Boolean = true,
+) {
+    val settings by javy.settings.collectAsState()
+    val level by javy.level.collectAsState()
+    val phase by javy.phase.collectAsState()
+    val turns by javy.turns.collectAsState()
+    val live by javy.live.collectAsState()
+    val va by javy.vaSnapshot.collectAsState()
+    val turn = turns.shown().firstOrNull()
+    // Live words: what the VPU hears right now, until the turn for it exists.
+    val liveText = live?.takeIf { it.type == "live" && !it.text.isNullOrBlank() && (turn == null || (it.timestamp > turn.startedAt)) }?.text
+    val now = remember(turns, va.now) { va.now.takeIf { it > 0 } ?: 0L }
+    val recent = turn != null && (!turn.finished || !onlyRecent || now == 0L || now - turn.startedAt < 45_000)
+    val said = liveText ?: turn?.takeIf { recent }?.input
+    val textColor = if (onDark) Color.White else Ink
+
+    val blob = @Composable {
+        Box(Modifier.size(blobSize).clickable(remember { MutableInteractionSource() }, null) { javy.wake() }, contentAlignment = Alignment.Center) {
+            Blob(level, phase, settings.themeColor.asColor(), Modifier.size(blobSize))
+        }
+    }
+    val heard = @Composable {
+        AnimatedVisibility(said != null, enter = fadeIn(), exit = fadeOut()) {
+            Text(said.orEmpty(), color = textColor.copy(alpha = if (liveText != null) 0.75f else 0.95f), fontSize = 19.sp,
+                fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 25.sp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).animateContentSize())
+        }
+    }
+    val card = @Composable {
+        AnimatedVisibility(turn != null && recent, enter = fadeIn() + slideInVertically { if (blobTop) -it / 4 else it / 4 },
+            exit = fadeOut() + slideOutVertically()) {
+            turn?.let { AnswerCard(it, Modifier.padding(horizontal = 16.dp)) }
+        }
+    }
+    val hint = @Composable {
+        val text = when (phase) {
+            Phase.OFF -> "Not listening · tap to talk"
+            Phase.IDLE -> if (turn == null) "Say \"Jav\" or tap to talk" else null
+            Phase.LISTENING -> if (said == null) "Listening…" else null
+            Phase.THINKING -> null
+        }
+        if (text != null) Text(text, color = textColor.copy(alpha = 0.55f), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    }
+
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (blobTop) {
+            blob(); hint(); heard(); card()
+            if (fill) Spacer(Modifier.weight(1f, fill = true))
+            if (showInput) InputBar(javy, onDark)
+        } else {
+            if (fill) Spacer(Modifier.weight(1f, fill = true))
+            card(); heard(); hint(); blob()
+            if (showInput) InputBar(javy, onDark)
+        }
+    }
+}
+
+/** The white popup: progress lines and what Jav did (icons), then the answer, typed out as it arrives. */
+@Composable
+fun AnswerCard(turn: Turn, modifier: Modifier = Modifier) {
+    Surface(modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(18.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.3f)),
+        shape = RoundedCornerShape(24.dp), color = Color.White) {
+        Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(18.dp).animateContentSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val steps = turn.steps
+            val answerStep = if (turn.finished) steps.indexOfLast { it.say.isNotBlank() } else -1
+            steps.forEachIndexed { i, step ->
+                if (step.say.isNotBlank() && i != answerStep)
+                    Text(step.say, color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
+                val outcomes = step.outcomes.ifEmpty { if (i == steps.lastIndex) turn.outcomes else emptyList() }
+                step.actions.forEachIndexed { j, a -> ActionChip(a, outcomes.getOrNull(j)) }
+            }
+            when {
+                turn.finished -> {
+                    val answer = turn.answer.ifBlank { if (turn.status == "error") "Sorry, something went wrong${turn.error?.let { ": $it" } ?: "."}" else "" }
+                    if (answer.isNotBlank()) TypedText(turn.id, answer)
+                }
+                else -> ThinkingDots()
+            }
+        }
+    }
+}
+
+@Composable
+private fun TypedText(key: Long, text: String) {
+    // Typed out once per turn; already-seen answers show whole.
+    var shown by remember(key) { mutableIntStateOf(if (seenAnswers.contains(key)) text.length else 0) }
+    LaunchedEffect(key, text) {
+        while (shown < text.length) { delay(14); shown = (shown + 2).coerceAtMost(text.length) }
+        seenAnswers += key
+    }
+    Text(text.take(shown), color = Ink, fontSize = 18.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium)
+}
+
+private val seenAnswers = mutableSetOf<Long>()
+
+@Composable
+private fun ThinkingDots() {
+    val tr = rememberInfiniteTransition()
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+        repeat(3) { i ->
+            val a by tr.animateFloat(0.2f, 1f, infiniteRepeatable(tween(600, delayMillis = i * 160, easing = LinearEasing), RepeatMode.Reverse))
+            Box(Modifier.size(8.dp).alpha(a).clip(CircleShape).background(Muted))
+        }
+    }
+}
+
+@Composable
+private fun ActionChip(a: PlannedAction, outcome: ActionOutcome?) {
+    val failed = outcome?.ok == false
+    val tint = if (failed) Color(0xFFD64545) else Ink
+    Row(verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2F2F6)).padding(horizontal = 10.dp, vertical = 7.dp)) {
+        Icon(if (failed) Icons.Filled.Warning else iconFor(a.action), null, tint = tint, modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(labelFor(a) + if (failed) " · didn't work" else "", color = tint, fontSize = 13.sp)
+        if (outcome == null) { Spacer(Modifier.width(6.dp)); Text("…", color = Muted, fontSize = 13.sp) }
+        else if (!failed) { Spacer(Modifier.width(6.dp)); Icon(Icons.Filled.Check, null, tint = Color(0xFF19A66B), modifier = Modifier.size(14.dp)) }
+    }
+}
+
+private fun iconFor(action: String): ImageVector = when {
+    action.contains("call") -> Icons.Filled.Call
+    action.contains("message") || action.contains("sms") -> Icons.Filled.Email
+    action.startsWith("media.") -> Icons.Filled.PlayArrow
+    action.endsWith(".close") || action.contains("kill") -> Icons.Filled.Close
+    action.startsWith("launch.") || action.startsWith("window.") -> Icons.AutoMirrored.Filled.ExitToApp
+    action.startsWith("browser.") -> Icons.Filled.Search
+    action == "knowledge.remember" -> Icons.Filled.Star
+    action == "knowledge.forget" -> Icons.Filled.Delete
+    action.startsWith("ai.") -> Icons.Filled.Share
+    action == "conversation.reset" -> Icons.Filled.Refresh
+    action.startsWith("notify.") -> Icons.Filled.Notifications
+    action.contains("info") || action.contains("contacts") -> Icons.Filled.Info
+    else -> Icons.Filled.Build
+}
+
+private fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.content
+
+/** "Call Alex", "Open Spotify on the PC", "Next track"… */
+fun labelFor(a: PlannedAction): String {
+    val g = a.args
+    val what = when (a.action) {
+        "android-call.dial" -> "Call ${g.s("to") ?: g.s("number") ?: ""}"
+        "android-message.send" -> "Message ${g.s("to") ?: ""}"
+        "android-contacts.search" -> "Looked up ${g.s("query") ?: g.s("name") ?: "contacts"}"
+        "launch.app" -> "Open ${g.s("name") ?: g.s("package") ?: "app"}"
+        "launch.open", "browser.open" -> "Open ${g.s("url") ?: g.s("path") ?: ""}".trim()
+        "launch.close", "window.close" -> "Close ${g.s("name") ?: g.s("package") ?: g.s("title") ?: ""}".trim()
+        "media.key" -> when (g.s("key")) { "next" -> "Next track"; "previous" -> "Previous track"; "play_pause", "playpause" -> "Play / pause"
+            "play" -> "Play"; "pause" -> "Pause"; "stop" -> "Stop"; else -> "Media ${g.s("key") ?: ""}" }
+        "media.volume" -> "Volume ${g.s("level") ?: g.s("delta") ?: g.s("percent") ?: ""}".trim()
+        "media.info" -> "Checked what's playing"
+        "info.get" -> "Checked the device"
+        "knowledge.remember" -> "Remembered: ${g.s("fact") ?: ""}"
+        "knowledge.forget" -> "Forgot: ${g.s("fact") ?: ""}"
+        "ai.tell" -> "Told ${a.device}"
+        "conversation.reset" -> "Started over"
+        "torch.set" -> "Torch ${if (g.s("on") == "false") "off" else "on"}"
+        "notify.show" -> "Notification"
+        "clipboard.set" -> "Copied to clipboard"
+        "clipboard.get" -> "Read the clipboard"
+        "lock.screen" -> "Locked the screen"
+        else -> a.action.substringAfter('.').replace('_', ' ').replaceFirstChar { it.uppercase() }
+    }
+    val on = a.device.takeIf { a.action != "ai.tell" && !a.action.startsWith("knowledge.") && a.action != "conversation.reset" && it.isNotBlank() }
+    return if (on != null) "$what · $on" else what
+}
+
+/** The small text box with a send arrow, for when you'd rather type. */
+@Composable
+fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val bg = if (onDark) Color.White.copy(alpha = 0.1f) else Color(0xFFF0F0F5)
+    val fg = if (onDark) Color.White else Ink
+    fun send() { if (text.isNotBlank()) { javy.send(text); text = "" } }
+    Row(modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = 16.dp).clip(RoundedCornerShape(26.dp)).background(bg)
+        .padding(start = 18.dp, end = 6.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (text.isEmpty()) Text("Type to Jav…", color = fg.copy(alpha = 0.45f), fontSize = 16.sp)
+            BasicTextField(text, { text = it }, singleLine = true, textStyle = TextStyle(color = fg, fontSize = 16.sp),
+                cursorBrush = SolidColor(fg), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth())
+        }
+        val accent = javy.settings.collectAsState().value.themeColor.asColor()
+        Box(Modifier.size(40.dp).clip(CircleShape).background(if (text.isBlank()) fg.copy(alpha = 0.12f) else accent)
+            .clickable(enabled = text.isNotBlank()) { send() }, contentAlignment = Alignment.Center) {
+            Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = if (text.isBlank()) fg.copy(alpha = 0.4f) else Color.White, modifier = Modifier.size(20.dp))
+        }
+    }
+}
