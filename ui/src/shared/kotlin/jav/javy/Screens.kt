@@ -415,14 +415,14 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 LinkMark("Device control", dcmLink?.connected == true)
                 LinkMark("Knowledge", knowledgeOn)
             }
-            OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Address (https://host:7720)") }, singleLine = true)
+            OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Address (https://host:7720 or https://name)") }, singleLine = true)
             OutlinedTextField(pw, { pw = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
             OutlinedTextField(pin, { pin = it }, Modifier.fillMaxWidth(), label = { Text("Certificate fingerprint (optional)") }, singleLine = true)
             SaveButton(url != cfg.capUrl || pw != cfg.capPassword || pin != cfg.capFingerprint, "Save and reconnect") {
                 javy.saveBrain(cfg.copy(capUrl = url.trim(), capPassword = pw, capFingerprint = pin.trim()), restart = true)
                 // Device control links to the same proxy.
                 runCatching { URI(url.trim()) }.getOrNull()?.let { u ->
-                    dcm?.let { d -> d.updateConfig(d.config.value.copy(proxyHost = u.host.orEmpty(), proxyPort = u.port.takeIf { it > 0 } ?: 7720)) }
+                    dcm?.let { d -> d.updateConfig(d.config.value.copy(proxyHost = u.host.orEmpty(), proxyPort = jav.brain.proxyPortOf(u))) }
                 }
             }
         }
