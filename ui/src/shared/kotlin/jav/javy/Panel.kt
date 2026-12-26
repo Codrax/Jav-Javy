@@ -124,7 +124,9 @@ fun JavyPanel(
     val textColor = if (onDark) Color.White else Ink
 
     // While Jav is working, a tap arms a cancel (the blob turns red) and a second tap within 3 s cancels it (owner).
-    val busy = phase == Phase.THINKING || (turn != null && !turn.finished)
+    // Listening counts too: the assistant overlay and the PC window are mostly open while a session listens (owner:
+    // the red stop didn't work there).
+    val busy = phase == Phase.THINKING || phase == Phase.LISTENING || (turn != null && !turn.finished)
     var armed by remember { mutableStateOf(false) }
     LaunchedEffect(armed) { if (armed) { delay(3_000); armed = false } }
     LaunchedEffect(busy) { if (!busy) armed = false }
