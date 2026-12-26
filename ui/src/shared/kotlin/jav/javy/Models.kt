@@ -79,21 +79,33 @@ internal fun ModelsScreen(javy: Javy, store: ModelStore, onBack: () -> Unit) = S
     // Recomputed when the folder changes or a download finishes.
     val rows = remember(storeTick, downloads.keys) { store.rows() }
     var deleting by remember { mutableStateOf<ModelEntry?>(null) }
+    val kind = remember(tick, brain) { brain?.config?.model?.kind ?: "local" }
 
     fun select(e: ModelEntry) {
         val b = brain ?: return
-        if (b.config.model.path == e.file) return
+        if (b.config.model.path == e.file && b.config.model.kind == "local") return
         javy.saveBrain(b.config.copy(model = b.config.model.copy(path = e.file, kind = "local")), restart = true)
     }
 
     @Composable
     fun list(items: List<ModelRow>) = items.forEach { r ->
-        ModelItem(r, !r.vision && r.entry.file == active, downloads[r.entry.id],
+        ModelItem(r, !r.vision && r.entry.file == active && kind == "local", downloads[r.entry.id],
             onSelect = { select(r.entry) }, onDownload = { store.download(r.entry) },
             onCancel = { store.cancel(r.entry) }, onDelete = { deleting = r.entry })
     }
 
     val built = rows.filter { !it.entry.custom }
+    // No model (owner): Jav loads nothing and answers "No model selected".
+    Section("None") {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(if (kind == "none") Color.White.copy(alpha = 0.08f) else Color.Transparent)
+            .clickable { brain?.let { b -> if (b.config.model.kind != "none") javy.saveBrain(b.config.copy(model = b.config.model.copy(kind = "none")), restart = true) } }
+            .padding(start = 10.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Check, null, tint = if (kind == "none") Color(0xFF8E7CF0) else Color.Transparent, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("No model", color = Color.White, fontSize = 15.sp)
+        }
+    }
     Section("Recommended") { list(built.take(1)) }
     if (built.size > 1) Section("Alternatives") { list(built.drop(1)) }
     val vision = remember(storeTick, downloads.keys) { store.visionRows() }

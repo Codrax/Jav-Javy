@@ -301,6 +301,21 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
         }
     }
 
+    // Jav's own voice volume (owner), on top of the system volume. Letting go plays a short line at that volume.
+    val outSettings by javy.output.collectAsState()
+    outSettings?.let { o ->
+        val oc by o.config.collectAsState()
+        val volScope = rememberCoroutineScope()
+        Section("Volume") {
+            var vol by remember(oc.volume) { mutableStateOf(oc.volume) }
+            Text("Jav's voice: ${(vol * 100).toInt()} %", color = Color.White, fontSize = 15.sp)
+            Slider(vol, { vol = it }, valueRange = 0f..1f, onValueChangeFinished = {
+                val c = oc.copy(volume = (vol * 20).toInt() / 20f); o.updateConfig(c); javy.platform.saveOutput(c)
+                if (c.volume > 0f && c.enabled) volScope.launch { o.stop(); o.say("This loud.", c.voice) }
+            })
+        }
+    }
+
     vaEngine?.let { e ->
         val va by e.config.collectAsState()
         Section("Voice") {
@@ -348,7 +363,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Models", color = Color.White, fontSize = 16.sp)
-                    Text(b.llm.name, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+                    Text(if (cfg.model.kind == "none") "No model" else b.llm.name, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
                 }
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
             }
@@ -409,6 +424,20 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 runCatching { URI(url.trim()) }.getOrNull()?.let { u ->
                     dcm?.let { d -> d.updateConfig(d.config.value.copy(proxyHost = u.host.orEmpty(), proxyPort = u.port.takeIf { it > 0 } ?: 7720)) }
                 }
+            }
+        }
+        // Proxy Offload (owner): this Jav's thinking runs on another Jav's model, through the proxy. Hearing, actions
+        // and the voice stay here.
+        if (cfg.capUrl.isNotBlank()) Section("Proxy Offload") {
+            val devs by b.devices.collectAsState()
+            val javs = devs.filter { "ai" in it.capabilities }
+            val on = cfg.model.kind == "offload"
+            SwitchRow("Use another Jav's brain", if (javs.isEmpty()) "No other Jav on the proxy" else null, on, enabled = on || javs.isNotEmpty()) { yes ->
+                val target = cfg.model.offloadTo.ifBlank { javs.firstOrNull { it.connected }?.uuid ?: javs.firstOrNull()?.uuid.orEmpty() }
+                javy.saveBrain(cfg.copy(model = cfg.model.copy(kind = if (yes) "offload" else "local", offloadTo = target)), restart = true)
+            }
+            if (on && javs.isNotEmpty()) Choice(javs.map { it.uuid to (it.name.removePrefix("Jav on ") + if (it.connected) "" else " (offline)") }, cfg.model.offloadTo) { id ->
+                if (id != cfg.model.offloadTo) javy.saveBrain(cfg.copy(model = cfg.model.copy(offloadTo = id)), restart = true)
             }
         }
     }

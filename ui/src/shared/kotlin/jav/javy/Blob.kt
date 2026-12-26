@@ -27,7 +27,9 @@ import kotlin.math.sin
  * Idle: small, slow, dim. Listening: follows your voice. Thinking: swirls faster and pulses. Off: a faint ember.
  */
 @Composable
-fun Blob(level: Float, phase: Phase, color: Color, modifier: Modifier = Modifier) {
+fun Blob(level: Float, phase: Phase, color: Color, modifier: Modifier = Modifier,
+         /** The follow-up window after an answer: still open, but smaller and calmer than while you're heard (owner). */
+         followUp: Boolean = false) {
     var t by remember { mutableFloatStateOf(0f) }
     val speed by animateFloatAsState(when (phase) { Phase.THINKING -> 2.6f; Phase.LISTENING -> 1.4f; Phase.IDLE -> 0.6f; Phase.OFF -> 0.25f })
     LaunchedEffect(Unit) {
@@ -37,8 +39,8 @@ fun Blob(level: Float, phase: Phase, color: Color, modifier: Modifier = Modifier
             last = now
         }
     }
-    val lvl by animateFloatAsState(if (phase == Phase.LISTENING) level else 0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow))
-    val size by animateFloatAsState(when (phase) { Phase.OFF -> 0.45f; Phase.IDLE -> 0.7f; Phase.LISTENING -> 0.84f; Phase.THINKING -> 0.78f },
+    val lvl by animateFloatAsState(if (phase == Phase.LISTENING) level * (if (followUp) 0.6f else 1f) else 0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow))
+    val size by animateFloatAsState(when (phase) { Phase.OFF -> 0.45f; Phase.IDLE -> 0.7f; Phase.LISTENING -> if (followUp) 0.74f else 0.84f; Phase.THINKING -> 0.78f },
         spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow))
     val glow by animateFloatAsState(when (phase) { Phase.OFF -> 0.4f; Phase.IDLE -> 0.9f; else -> 1f })
     val palette = remember(color) { paletteOf(color) }

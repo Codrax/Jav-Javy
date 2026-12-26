@@ -42,12 +42,15 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import jav.brain.BrainConfig
+import jav.brain.loadsLocally
 import jav.brain.BrainJson
 import jav.brain.BrainRuntime
 import jav.brain.LocalLlm
@@ -192,7 +195,9 @@ fun main(args: Array<String>) {
     val linkDir = File(xdg, "jav-brain")
     fun startBrain(c: BrainConfig): BrainRuntime {
         val startup = mutableListOf<String>()
-        val llm = if (c.model.kind == "openai") OpenAiLlm(c.model, System::currentTimeMillis) else {
+        val llm = if (c.model.kind == "openai") OpenAiLlm(c.model, System::currentTimeMillis)
+        else if (!c.model.loadsLocally) jav.brain.MissingLlm(c.model.kind)   // no model / Proxy Offload: BrainRuntime decides
+        else {
             val f = File(c.model.path).let { if (it.isAbsolute) it else File(brainModels, c.model.path) }
             jav.brain.IdleLlm({ LocalLlm.open(f.absolutePath, c.model.contextSize, c.model.threads, { startup += it }, if (c.model.processor == "cpu") 0 else c.model.gpuLayers) },
                 c.unloadAfterMin * 60_000L, System::currentTimeMillis).also { kotlinx.coroutines.runBlocking { it.load() } }
@@ -443,14 +448,22 @@ private fun Overlay(javy: Javy) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     val hidden by hiddenForShot.collectAsState()
-    val visible = (now - lastActive < 9_000 || focused || hovered) && !hidden
+    // Tapping the empty space beside the blob closes it (owner) until Jav is woken again or starts a new answer.
+    var dismissed by remember { mutableStateOf(false) }
+    val wokeAt by javy.wokeAt.collectAsState()
+    val newest = turns.shown().firstOrNull()?.id
+    LaunchedEffect(wokeAt, newest) { dismissed = false }
+    val visible = (now - lastActive < 9_000 || focused || hovered) && !hidden && !dismissed
+    // Slides and fades in / out (owner: it just appeared); the window stays up until the exit animation is done.
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f,
+        if (visible) androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f) else androidx.compose.animation.core.tween(180))
 
     val widthDp = 420
     val margin = 16
     val bounds = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
     Window(
-        visible = visible,
-        onKeyEvent = { e -> if (e.key == Key.Escape) { lastActive = 0; focused = false; true } else false },
+        visible = (visible || shown > 0.01f) && !hidden,
+        onKeyEvent = { e -> if (e.key == Key.Escape) { lastActive = 0; focused = false; dismissed = true; true } else false },
         create = {
             ComposeWindow().apply {
                 type = java.awt.Window.Type.POPUP   // X11: override-redirect
@@ -478,8 +491,23 @@ private fun Overlay(javy: Javy) {
         Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
             .onSizeChanged { sz -> val h = kotlin.math.ceil(sz.height / density).toInt().coerceAtLeast(40); if (window.height != h) window.setSize(widthDp, h) }
             .hoverable(hover).padding(8.dp)) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xF00E0E14)).padding(vertical = 14.dp)) {
-                JavyPanel(javy, blobTop = true, modifier = Modifier.fillMaxWidth(), blobSize = 120.dp, onDark = true, onlyRecent = true, fill = false)
+            Column(Modifier.fillMaxWidth()
+                .graphicsLayer {
+                    alpha = shown
+                    translationY = (1f - shown) * -28f * density
+                    val sc = 0.94f + 0.06f * shown; scaleX = sc; scaleY = sc
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                }
+                .clip(RoundedCornerShape(28.dp)).background(Color(0xF00E0E14))
+                // Grows and shrinks smoothly when what it shows changes (owner: too many layout shifts); the window follows.
+                .animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f))
+                .padding(vertical = 14.dp)) {
+                JavyPanel(javy, blobTop = true, modifier = Modifier.fillMaxWidth(), blobSize = 120.dp, onDark = true, onlyRecent = true, fill = false,
+                    onBlankTap = {
+                        // Like closing the phone's overlay yourself: what's still running is stopped.
+                        if (working || phase == Phase.THINKING) javy.cancel()
+                        lastActive = 0; focused = false; dismissed = true
+                    })
             }
         }
     }

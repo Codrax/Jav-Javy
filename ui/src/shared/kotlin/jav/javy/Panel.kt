@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -106,6 +107,8 @@ fun JavyPanel(
     onlyRecent: Boolean = false,
     /** Take the whole height (screens) or only what the content needs (the PC overlay). */
     fill: Boolean = true,
+    /** A tap on the empty space left or right of the blob (PC overlay: closes it). */
+    onBlankTap: (() -> Unit)? = null,
 ) {
     val settings by javy.settings.collectAsState()
     val level by javy.level.collectAsState()
@@ -132,7 +135,7 @@ fun JavyPanel(
     LaunchedEffect(busy) { if (!busy) armed = false }
     val tint by androidx.compose.animation.animateColorAsState(
         if (armed) androidx.compose.ui.graphics.lerp(settings.themeColor.asColor(), Color(0xFFE5484D), 0.75f) else settings.themeColor.asColor())
-    val blob = @Composable {
+    val blobItself = @Composable {
         Box(Modifier.size(blobSize).clickable(remember { MutableInteractionSource() }, null) {
             when {
                 !busy -> javy.wake()
@@ -140,8 +143,12 @@ fun JavyPanel(
                 else -> armed = true
             }
         }, contentAlignment = Alignment.Center) {
-            Blob(level, phase, tint, Modifier.size(blobSize))
+            Blob(level, phase, tint, Modifier.size(blobSize), followUp = va.state == jav.va.VaState.CONTINUATION && liveText == null)
         }
+    }
+    val blob = @Composable {
+        Box(Modifier.fillMaxWidth().then(if (onBlankTap != null) Modifier.clickable(remember { MutableInteractionSource() }, null) { onBlankTap() } else Modifier),
+            contentAlignment = Alignment.Center) { blobItself() }
     }
     val heard = @Composable {
         AnimatedVisibility(said != null, enter = fadeIn(), exit = fadeOut()) {
@@ -166,7 +173,14 @@ fun JavyPanel(
             Phase.LISTENING -> if (said == null) "Listening…" else null
             Phase.THINKING -> null
         }
-        if (text != null) Text(text, color = textColor.copy(alpha = 0.55f), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        // Fades and folds in / out instead of popping (owner: too many layout shifts on the PC).
+        var last by remember { mutableStateOf(text.orEmpty()) }
+        if (text != null) last = text
+        AnimatedVisibility(text != null, enter = fadeIn() + androidx.compose.animation.expandVertically(), exit = fadeOut() + androidx.compose.animation.shrinkVertically()) {
+            androidx.compose.animation.AnimatedContent(last, transitionSpec = { fadeIn() togetherWith fadeOut() }) { t ->
+                Text(t, color = textColor.copy(alpha = 0.55f), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
 
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -329,7 +343,7 @@ fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = 16.dp).clip(RoundedCornerShape(26.dp)).background(bg)
         .padding(start = 18.dp, end = 6.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (text.isEmpty()) Text("Type to Jav…", color = fg.copy(alpha = 0.45f), fontSize = 16.sp)
+            if (text.isEmpty()) Text("Type…", color = fg.copy(alpha = 0.45f), fontSize = 16.sp)
             BasicTextField(text, { text = it }, singleLine = true, textStyle = TextStyle(color = fg, fontSize = 16.sp),
                 cursorBrush = SolidColor(fg), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth())
