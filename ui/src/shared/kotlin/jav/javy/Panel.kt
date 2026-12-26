@@ -118,7 +118,7 @@ fun JavyPanel(
     floating: Boolean = false,
 ) {
     val settings by javy.settings.collectAsState()
-    val legible = if (floating) TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.85f), blurRadius = 10f)) else TextStyle()
+    val legible = TextStyle()   // the PC popup: the shared shadow behind the blob and the words, none of their own (owner)
     val level by javy.level.collectAsState()
     val phase by javy.phase.collectAsState()
     val turns by javy.turns.collectAsState()
@@ -236,10 +236,13 @@ private fun ShadowBehind(content: @Composable () -> Unit) {
                     center = center, radius = ry), radius = ry, center = center)
             }
         }
-        spot(w / 2, h * 0.55f, w * 0.6f, h * 0.7f, 0.5f)
-        spot(w * (0.5f + 0.1f * kotlin.math.sin(t)), h * (0.4f + 0.08f * kotlin.math.cos(t)), w * 0.36f, h * 0.42f, 0.3f)
-        spot(w * (0.5f + 0.12f * kotlin.math.cos(t * 0.7f + 1f)), h * (0.75f + 0.06f * kotlin.math.sin(t * 1.3f)), w * 0.5f, h * 0.35f, 0.4f)
-    }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) { content() }
+        // As big as the popup allows (owner: big enough for the orb and all the text): it fades out right at the
+        // window's edge (the popup's 14 dp padding + this box's own), never cut off there.
+        val ext = 24.dp.toPx()
+        spot(w / 2, h / 2, w / 2 + ext, h / 2 + ext, 0.62f)
+        spot(w * (0.5f + 0.08f * kotlin.math.sin(t)), h * (0.42f + 0.06f * kotlin.math.cos(t)), w * 0.38f, h * 0.4f, 0.28f)
+        spot(w * (0.5f + 0.1f * kotlin.math.cos(t * 0.7f + 1f)), h * (0.68f + 0.05f * kotlin.math.sin(t * 1.3f)), w * 0.42f, h * 0.34f, 0.32f)
+    }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) { content() }
 }
 
 /** The white popup: progress lines and what Jav did (icons), then the answer, typed out as it arrives. */
