@@ -69,8 +69,11 @@ class AssistActivity : ComponentActivity() {
         }
     }
 
+    private var openedAt = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openedAt = android.os.SystemClock.uptimeMillis()
         AppLanguage.sync(this)   // app info → Language may have changed
         current = java.lang.ref.WeakReference(this)
         enableEdgeToEdge()
@@ -90,9 +93,13 @@ class AssistActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             var closing by remember { mutableStateOf(false) }
             // byOwner: tap outside / Back: the request is cancelled too (owner's call). The idle auto-close isn't.
-            fun close(byOwner: Boolean = true) {
+            fun close(byOwner: Boolean = true, why: String = "") {
                 if (closing) return
+                // A Back or tap in the first moment isn't the owner's (owner: "Listening" but deaf: a close 0.4 s after a
+                // wake word opened it cancelled the session, no touch logged).
+                if (byOwner && android.os.SystemClock.uptimeMillis() - openedAt < 1_200) { android.util.Log.d("Javy", "overlay: early $why ignored"); return }
                 closing = true
+                android.util.Log.d("Javy", "overlay closed: ${if (byOwner) why else "idle"}")
                 if (byOwner) javy.cancel()
                 scope.launch {
                     launch { scrim.animateTo(0f, tween(260)) }
@@ -114,7 +121,7 @@ class AssistActivity : ComponentActivity() {
                     typing || draft.isNotBlank()
                 if (!busy) { delay(8_000); close(byOwner = false) }
             }
-            BackHandler { close() }
+            BackHandler { close(why = "back") }
             val rise = with(LocalDensity.current) { 140.dp.toPx() }
             val glow = s.themeColor.asColor()
             JavyTheme {
@@ -128,7 +135,7 @@ class AssistActivity : ComponentActivity() {
                         val c = Offset(size.width / 2, if (top) 0f else size.height)
                         drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.38f * open.value.coerceIn(0f, 1f)), Color.Transparent), c, r), r, c)
                     }
-                    .clickable(remember { MutableInteractionSource() }, null) { close() }) {
+                    .clickable(remember { MutableInteractionSource() }, null) { close(why = "tap outside") }) {
                     Box(Modifier.fillMaxSize().graphicsLayer {
                         val p = open.value
                         alpha = p.coerceIn(0f, 1f)
@@ -151,6 +158,7 @@ class AssistActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent); setIntent(intent)
+        openedAt = android.os.SystemClock.uptimeMillis()
         if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(fromWake(intent))
         if (!fromWake(intent)) wake()
     }

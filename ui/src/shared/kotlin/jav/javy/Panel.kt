@@ -304,6 +304,18 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, se
                             .distinctBy { it.thumb }
                     }
                     if (pics.isNotEmpty()) PictureRow(pics)
+                    // What a generator made, shown as is (owner: "they should be in the output as well").
+                    val made = remember(turn.id, turn.steps.size) {
+                        (turn.steps.flatMap { it.outcomes } + turn.outcomes).filter { it.ok && it.action == "random.generate" }
+                            .mapNotNull { (it.data?.get("copy") as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { t -> t.isNotBlank() } }
+                            .distinct()
+                    }
+                    for (m in made) androidx.compose.foundation.text.selection.SelectionContainer {
+                        val lines = m.lines()
+                        Text(lines.take(50).joinToString("\n") + if (lines.size > 50) "\n… (${lines.size})" else "", color = Ink, fontSize = 14.sp, lineHeight = 20.sp,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFF3F4F8)).padding(horizontal = 12.dp, vertical = 9.dp))
+                    }
                 }
                 else -> ThinkingDots()
             }
