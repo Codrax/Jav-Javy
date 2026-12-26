@@ -2,5 +2,10 @@
 <!-- The languages Javy's own screens come in (jav.javy.Strings): Android's app info lists them (Android 13+). -->
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android">
     <locale android:name="en" />
+    <locale android:name="de" />
+    <locale android:name="es" />
+    <locale android:name="fr" />
+    <locale android:name="it" />
+    <locale android:name="pt" />
     <locale android:name="ro" />
 </locale-config>

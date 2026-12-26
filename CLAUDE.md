@@ -117,7 +117,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   between base.en and multilingual, the VPU restarts). Wake referee input: `LastInput.kt` (PC, Wayland idle notifier
   of its own: KDE has no GetSessionIdleTime) and `LastTouch.kt` (phone). PC popup: 24 dp around the shadow (440 dp wide).
 - UI language (owner: only Javy, not the module apps): `Strings.kt` (`tr("English text")`, `{0}` placeholders), tables in
-  `Translations.kt` (Romanian so far; a missing key shows the English). Android: Settings → App language (System / English /
+  `Translations.kt` (Romanian) and `TranslationsMore.kt` (German, Spanish, French, Italian, Portuguese); a missing key shows
+  the English. A new language: its table, a line in `Strings.languages` + `tables`, and `locales_config.xml`. Android: Settings → App language (System / English /
   Română), the same setting as Android's app info → Language (`locales_config.xml`, LocaleManager; `AppLanguage.kt`
   keeps both in step, synced when an activity starts); PC: the system's language. Section / SwitchRow / Choice / Screen titles translate themselves.
 - Unload now (Settings → Free memory when idle, and the PC tray): `Javy.unloadNow()` frees the brain's model and Whisper.
@@ -134,3 +135,6 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   box opens `TypingWindow`, a small UTILITY dialog exactly over the box (bounds from `JavyPanel.typeElsewhere`), owned
   by the popup: KWin focuses it and marks it transient, and Polonium doesn't tile transient windows (the free-standing
   window got tiled). Enter sends, Esc / focus lost closes it.
+- Release signing (owner): local.properties `javy.signing=<path>/keystore.properties` (storeFile, storePassword, keyAlias,
+  keyPassword; the key lives outside the repo, in the owner's synced Signing Keys folder). Missing = the debug key. A release
+  APK can't update an installed debug one (other signature): uninstall first.

@@ -11,9 +11,11 @@ import androidx.compose.runtime.setValue
  */
 object Strings {
     /** The languages the app can show: code to its own name. "" = the system's. */
-    val languages = listOf("" to "System", "en" to "English", "ro" to "Română")
+    val languages = listOf("" to "System", "en" to "English", "de" to "Deutsch", "es" to "Español", "fr" to "Français",
+        "it" to "Italiano", "pt" to "Português", "ro" to "Română")
 
-    private val tables: Map<String, Map<String, String>> = mapOf("ro" to Romanian)
+    private val tables: Map<String, Map<String, String>> = mapOf("ro" to Romanian, "de" to German, "es" to Spanish,
+        "fr" to French, "it" to Italian, "pt" to Portuguese)
 
     /** The language in use (a Compose state: changing it redraws every screen). */
     var lang by mutableStateOf("en")
