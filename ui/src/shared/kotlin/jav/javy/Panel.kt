@@ -153,7 +153,7 @@ fun JavyPanel(
     LaunchedEffect(armed) { if (armed) { delay(3_000); armed = false } }
     LaunchedEffect(busy) { if (!busy) armed = false }
     val tint by androidx.compose.animation.animateColorAsState(
-        if (armed) androidx.compose.ui.graphics.lerp(settings.themeColor.asColor(), Color(0xFFE5484D), 0.75f) else settings.themeColor.asColor(), SafeTween())
+        if (armed) androidx.compose.ui.graphics.lerp(settings.themeColor.asColor(), Color(0xFF8E1018), 0.92f) else settings.themeColor.asColor(), SafeTween())
     val blobItself = @Composable {
         Box(Modifier.size(blobSize).clickable(remember { MutableInteractionSource() }, null) {
             when {

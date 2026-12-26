@@ -50,6 +50,9 @@ class JavyService : Service() {
         if (mic) VaHolder.start(this)
         DcmHolder.onAction = { refresh(it) }
         DcmHolder.startLinked(this)
+        DcmHolder.engine(applicationContext).confirm = jav.javy.ActionConfirm::ask   // "ask" actions: a popup in Javy
+        jav.javy.ActionConfirm.onPrompt = { r -> confirmNotification(this, r.text.lines().first()) }
+        jav.javy.ActionConfirm.onDone = { getSystemService(NotificationManager::class.java).cancel(7792) }
         val javy = JavyRuntime.get(this)
         scope.launch { javy.settings.collect { refresh(this@JavyService) } }
         scope.launch { javy.quietUntil.collect { refresh(this@JavyService) } }
@@ -92,6 +95,20 @@ class JavyService : Service() {
         private const val ALERTS = "javy-alerts"
 
         /** "Check the proxy's certificate": opens Javy, where the warning is waiting. */
+        /** An "ask" action: tap opens Javy, where the popup waits (Javy's overlay shows it too). */
+        fun confirmNotification(ctx: Context, what: String) {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(ALERTS) == null)
+                nm.createNotificationChannel(NotificationChannel(ALERTS, tr("Javy warnings"), NotificationManager.IMPORTANCE_HIGH))
+            val open = android.app.PendingIntent.getActivity(ctx, 4, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+            nm.notify(7792, NotificationCompat.Builder(ctx, ALERTS)
+                .setSmallIcon(android.R.drawable.stat_sys_warning)
+                .setContentTitle(tr("Jav is waiting for your OK"))
+                .setContentText(tr(what) + " " + tr("Tap to review."))
+                .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(open).build())
+        }
+
         fun certNotification(ctx: Context, changed: Boolean) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(ALERTS) == null)

@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,6 +110,7 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
             }
         }
         if (showCertDialog) ProxyCertDialog(javy)
+        if (showCertDialog) ActionConfirmDialog()
     }
 }
 
@@ -122,6 +124,42 @@ fun ProxyCertDialog(javy: Javy) {
             Box(Modifier.padding(20.dp).widthIn(max = 560.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF16161D))) {
                 ProxyCertWarning(javy, prompt)
             }
+        }
+    }
+}
+
+/** An "ask" action waiting for the owner (the PC shows [ActionConfirmCard] in its own window). */
+@Composable
+fun ActionConfirmDialog() {
+    val p by ActionConfirm.pending.collectAsState()
+    p?.let { pending ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { ActionConfirm.answer(pending, false) }, properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
+            Box(Modifier.padding(20.dp).widthIn(max = 480.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF16161D))) {
+                ActionConfirmCard(pending)
+            }
+        }
+    }
+}
+
+/** "Delete these 3 files and folders?" with the list, and Don't allow / Allow. */
+@Composable
+fun ActionConfirmCard(p: ActionConfirm.Pending, modifier: Modifier = Modifier) {
+    val lines = p.request.text.lines()
+    val amber = Color(0xFFFFB443)
+    Column(modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Warning, null, tint = amber, modifier = Modifier.size(32.dp))
+            Text(tr(lines.first()), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
+        }
+        if (lines.size > 1) Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.06f)).verticalScroll(rememberScrollState()).padding(12.dp)) {
+            lines.drop(1).forEach { Text(it, color = Color.White, fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
+        }
+        Text(tr("Jav wants to do this on {0}.", p.request.device), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+            OutlinedButton({ ActionConfirm.answer(p, false) }) { Text(tr("Don't allow"), color = Color.White) }
+            Button({ ActionConfirm.answer(p, true) }, colors = ButtonDefaults.buttonColors(containerColor = amber)) { Text(tr("Allow"), color = Color.Black) }
         }
     }
 }
@@ -297,7 +335,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             javy.updateSettings { it.copy(wakeSound = id) }
             runCatching { javy.platform.playChime(id) }
         }
-        SwitchRow("Type to Jav", null, s.typeBoxOn(javy.platform.kind)) { on ->
+        SwitchRow("Enable typing box", null, s.typeBoxOn(javy.platform.kind)) { on ->
             javy.updateSettings { it.copy(typeBox = on) }
         }
         if (javy.platform.kind == "android") SwitchRow("Open on wake word", null, s.openOnWake) { on ->
@@ -316,7 +354,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
         val volScope = rememberCoroutineScope()
         Section("Volume") {
             var vol by remember(oc.volume) { mutableStateOf(oc.volume) }
-            Text(tr("Jav's voice: {0} %", (vol * 100).toInt()), color = Color.White, fontSize = 15.sp)
+            Text(tr("Voice: {0} %", (vol * 100).toInt()), color = Color.White, fontSize = 15.sp)
             Slider(vol, { vol = it }, valueRange = 0f..1f, onValueChangeFinished = {
                 val c = oc.copy(volume = (vol * 20).toInt() / 20f); o.updateConfig(c); javy.platform.saveOutput(c)
                 if (c.volume > 0f && c.enabled) volScope.launch { o.stop(); o.say(tr("This loud."), c.voice) }
@@ -542,7 +580,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
         }
         Section("Allowed on this device") {
             caps.forEach { c ->
-                if (c.available) SwitchRow(c.title, c.description, c.enabled) { d.setEnabled(c.id, it) }
+                if (c.available) LevelRow(c, d)
                 else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(c.title, color = Color.White.copy(alpha = 0.6f), fontSize = 16.sp)
@@ -555,6 +593,54 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
     }
 
     javy.platform.ExtraSettings()
+}
+
+private val LEVELS = listOf(jav.dcm.Levels.OFF to "Disable", jav.dcm.Levels.ASK to "Ask", jav.dcm.Levels.ON to "Enable")
+
+/**
+ * One capability: Disable / Ask / Enable (owner: "instead of switches use a select"), Ask = a popup before it runs.
+ * Its actions open under it, each with its own select (never above the capability's).
+ */
+@Composable
+private fun LevelRow(c: jav.dcm.CapabilityInfo, d: jav.dcm.DcmEngine) {
+    var open by remember { mutableStateOf(false) }
+    val mixed = c.level != jav.dcm.Levels.OFF && c.actionLevels.values.any { it != c.level }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).clickable(enabled = c.actionLevels.size > 1) { open = !open }) {
+                Text(tr(c.title) + if (c.actionLevels.size > 1) (if (open) "  ▴" else "  ▾") else "", color = Color.White, fontSize = 16.sp)
+                Text(if (mixed) tr("Some actions differ") else tr(c.description), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp, lineHeight = 17.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            LevelSelect(c.level) { d.setLevel(c.id, it) }
+        }
+        if (open) Column(Modifier.padding(start = 16.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            c.actionLevels.forEach { (action, level) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(action.substringAfter('.'), color = Color.White.copy(alpha = if (c.level == jav.dcm.Levels.OFF) 0.4f else 0.8f),
+                        fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    LevelSelect(level, enabled = c.level != jav.dcm.Levels.OFF) { d.setLevel(action, it) }
+                }
+            }
+        }
+    }
+}
+
+/** A small dropdown: Disable / Ask / Enable. */
+@Composable
+private fun LevelSelect(level: String, enabled: Boolean = true, onSelect: (String) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val color = when (level) { jav.dcm.Levels.OFF -> Color.White.copy(alpha = 0.5f); jav.dcm.Levels.ASK -> Color(0xFFFFB443); else -> Color(0xFFB4F05A) }
+    Box {
+        Text(tr(LEVELS.first { it.first == level }.second) + "  ▾", color = if (enabled) color else color.copy(alpha = 0.35f), fontSize = 14.sp,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.06f))
+                .clickable(enabled = enabled) { menu = true }.padding(horizontal = 12.dp, vertical = 7.dp))
+        androidx.compose.material3.DropdownMenu(menu, { menu = false }, containerColor = CardBg) {
+            LEVELS.forEach { (v, label) ->
+                androidx.compose.material3.DropdownMenuItem({ Text(tr(label), color = Color.White) }, { menu = false; if (v != level) onSelect(v) })
+            }
+        }
+    }
 }
 
 @Composable

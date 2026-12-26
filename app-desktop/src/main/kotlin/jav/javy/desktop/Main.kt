@@ -238,6 +238,7 @@ fun main(args: Array<String>) {
         }
     }
     localDcm.set(dcm)
+    dcm?.confirm = jav.javy.ActionConfirm::ask   // "ask" actions: a popup on this PC
 
     // ---- Javy
     val settingsFile = File(conf, "javy.json")
@@ -381,6 +382,18 @@ fun main(args: Array<String>) {
                 alwaysOnTop = true, resizable = false, icon = remember { blobIcon(true, 256) },
                 state = rememberDialogState(size = DpSize(620.dp, 560.dp), position = WindowPosition(Alignment.Center))) {
                 jav.javy.JavyTheme { Box(Modifier.fillMaxSize().background(Color(0xFF16161D))) { jav.javy.ProxyCertWarning(javy, p) } }
+            }
+        }
+
+        // An "ask" action (delete, kill, write…): its own always-on-top window, focused, Esc = no.
+        val confirm by jav.javy.ActionConfirm.pending.collectAsState()
+        confirm?.let { p ->
+            DialogWindow(onCloseRequest = { jav.javy.ActionConfirm.answer(p, false) }, title = "Javy: allow this?",
+                alwaysOnTop = true, resizable = false, icon = remember { blobIcon(true, 256) },
+                onKeyEvent = { if (it.key == androidx.compose.ui.input.key.Key.Escape) { jav.javy.ActionConfirm.answer(p, false); true } else false },
+                state = rememberDialogState(size = DpSize(480.dp, if ('\n' in p.request.text) 420.dp else 230.dp), position = WindowPosition(Alignment.Center))) {
+                LaunchedEffect(p) { window.toFront(); window.requestFocus() }
+                jav.javy.JavyTheme { Box(Modifier.fillMaxSize().background(Color(0xFF16161D))) { jav.javy.ActionConfirmCard(p) } }
             }
         }
 

@@ -137,6 +137,7 @@ class AssistActivity : ComponentActivity() {
                         JavyPanel(javy, top, Modifier.fillMaxSize().safeDrawingPadding(), blobSize = 190.dp, onDark = true, onlyRecent = true)
                     }
                     jav.javy.ProxyCertDialog(javy)
+                    jav.javy.ActionConfirmDialog()
                 }
             }
         }
