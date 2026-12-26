@@ -426,18 +426,33 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 }
             }
         }
-        // Proxy Offload (owner): this Jav's thinking runs on another Jav's model, through the proxy. Hearing, actions
-        // and the voice stay here.
+        // Proxy Offload (owner): this Jav's thinking runs on another Jav's model, through the proxy (hearing, actions and
+        // the voice stay here). None / Enabled (always; picks among the chosen Javs, any if none is chosen) / If available
+        // (only while a chosen Jav is online, else this device's model). The Javs are pills, tapped on and off.
         if (cfg.capUrl.isNotBlank()) Section("Proxy Offload") {
             val devs by b.devices.collectAsState()
             val javs = devs.filter { "ai" in it.capabilities }
-            val on = cfg.model.kind == "offload"
-            SwitchRow("Use another Jav's brain", if (javs.isEmpty()) "No other Jav on the proxy" else null, on, enabled = on || javs.isNotEmpty()) { yes ->
-                val target = cfg.model.offloadTo.ifBlank { javs.firstOrNull { it.connected }?.uuid ?: javs.firstOrNull()?.uuid.orEmpty() }
-                javy.saveBrain(cfg.copy(model = cfg.model.copy(kind = if (yes) "offload" else "local", offloadTo = target)), restart = true)
+            Choice(listOf("none" to "None", "on" to "Enabled", "available" to "If available"), cfg.model.offload) { m ->
+                // Enabled doesn't load this device's model, the others do: a reload when that changes.
+                if (m != cfg.model.offload) javy.saveBrain(cfg.copy(model = cfg.model.copy(offload = m)), restart = true)
             }
-            if (on && javs.isNotEmpty()) Choice(javs.map { it.uuid to (it.name.removePrefix("Jav on ") + if (it.connected) "" else " (offline)") }, cfg.model.offloadTo) { id ->
-                if (id != cfg.model.offloadTo) javy.saveBrain(cfg.copy(model = cfg.model.copy(offloadTo = id)), restart = true)
+            if (cfg.model.offload != "none") {
+                if (javs.isEmpty()) Text("No other Jav on the proxy", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+                else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    javs.forEach { j ->
+                        val on = j.uuid in cfg.model.offloadJavs
+                        Row(Modifier.clip(RoundedCornerShape(50)).background(if (on) Color.White else Color.White.copy(alpha = 0.08f))
+                            .clickable {
+                                val list = if (on) cfg.model.offloadJavs - j.uuid else cfg.model.offloadJavs + j.uuid
+                                javy.saveBrain(cfg.copy(model = cfg.model.copy(offloadJavs = list)), restart = false)   // read on every call
+                            }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(if (j.connected) Color(0xFFA3E635) else Color(0xFFEF4444)))
+                            Spacer(Modifier.width(8.dp))
+                            Text(j.name.removePrefix("Jav on "), color = if (on) Color.Black else Color.White, fontSize = 14.sp, maxLines = 1)
+                        }
+                    }
+                }
+                if (cfg.model.offloadJavs.isEmpty() && javs.isNotEmpty()) Text("None picked: any online Jav", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
             }
         }
     }
