@@ -61,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -451,7 +452,8 @@ fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier, floatin
             else if (typeElsewhere != null) Text(text, color = fg, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (typeElsewhere == null) BasicTextField(text, { javy.draft.value = it }, singleLine = true, textStyle = TextStyle(color = fg, fontSize = 16.sp),
                 cursorBrush = SolidColor(fg), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth().focusRequester(focus))
+                keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth().focusRequester(focus)
+                    .onFocusChanged { javy.typing.value = it.isFocused })
         }
         val accent = javy.settings.collectAsState().value.themeColor.asColor()
         Box(Modifier.size(40.dp).clip(CircleShape).background(if (text.isBlank()) fg.copy(alpha = 0.12f) else accent)

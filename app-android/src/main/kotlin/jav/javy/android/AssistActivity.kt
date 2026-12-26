@@ -106,9 +106,12 @@ class AssistActivity : ComponentActivity() {
                 launch { scrim.animateTo(1f, tween(320)) }
                 open.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow))
             }
-            // Close ~8 s after Jav is done and no longer listening.
-            LaunchedEffect(phase, turns) {
-                val busy = phase == Phase.LISTENING || phase == Phase.THINKING || turns.shown().firstOrNull()?.finished == false
+            // Close ~8 s after Jav is done and no longer listening; never while you type or have unsent text (owner).
+            val typing by javy.typing.collectAsState()
+            val draft by javy.draft.collectAsState()
+            LaunchedEffect(phase, turns, typing, draft.isNotBlank()) {
+                val busy = phase == Phase.LISTENING || phase == Phase.THINKING || turns.shown().firstOrNull()?.finished == false ||
+                    typing || draft.isNotBlank()
                 if (!busy) { delay(8_000); close(byOwner = false) }
             }
             BackHandler { close() }

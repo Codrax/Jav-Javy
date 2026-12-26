@@ -174,6 +174,8 @@ class Javy(
 
     /** What's typed in the type box and not sent yet: kept when the box closes. */
     val draft = MutableStateFlow("")
+    /** The type box has the keyboard: Jav's screens don't close by themselves meanwhile (owner). */
+    val typing = MutableStateFlow(false)
 
     /** Jav is listening, thinking, answering or speaking: what a second press of the Talk shortcut cancels. */
     val busy: Boolean get() = phase.value == Phase.LISTENING || phase.value == Phase.THINKING ||
