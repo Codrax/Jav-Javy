@@ -187,6 +187,11 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
             "isn't running" in r -> a.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")?.let { a.startActivity(it) }
                 ?: return false
             "hasn't allowed" in r -> jav.dcm.android.ShizukuShell.requestPermission()
+            // Its own permissions (owner: "Allow" didn't open the prompt); app info when Android won't ask again.
+            SpecialAccess.requestFor(a, id) -> {}
+            "notification access" in r -> SpecialAccess.openNotificationAccess(a)
+            "notifications are blocked" in r -> a.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, a.packageName))
             else -> SpecialAccess.requestForEnabled(a)
         }
         return true

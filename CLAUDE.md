@@ -128,8 +128,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   of its own: KDE has no GetSessionIdleTime) and `LastTouch.kt` (phone). PC popup: 24 dp around the shadow (440 dp wide).
 - UI language (owner: only Javy, not the module apps): `Strings.kt` (`tr("English text")`, `{0}` placeholders), tables in
   `Translations.kt` (Romanian) and `TranslationsMore.kt` (German, Spanish, French, Italian, Portuguese); a missing key shows
-  the English. A new language: its table, a line in `Strings.languages` + `tables`, and `locales_config.xml`. Android: Settings → App language (System / English /
-  Română), the same setting as Android's app info → Language (`locales_config.xml`, LocaleManager; `AppLanguage.kt`
+  the English. A new language: its table, a line in `Strings.languages` + `tables`, and `locales_config.xml`. Android: only Android's app info → Language (owner: no row in Javy's
+  Settings) (`locales_config.xml`, LocaleManager; `AppLanguage.kt`
   keeps both in step, synced when an activity starts); PC: the system's language. Section / SwitchRow / Choice / Screen titles translate themselves.
 - Unload now (Settings → Free memory when idle, and the PC tray): `Javy.unloadNow()` frees the brain's model and Whisper.
 - PC popup animations are tweens, never springs (`SafeTween`): the popup resizes its window mid-frame and Compose Desktop
@@ -148,3 +148,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Release signing (owner): local.properties `javy.signing=<path>/keystore.properties` (storeFile, storePassword, keyAlias,
   keyPassword; the key lives outside the repo, in the owner's synced Signing Keys folder). Missing = the debug key. A release
   APK can't update an installed debug one (other signature): uninstall first.
+- Manage clients (owner): Settings → Proxy → Manage clients (`ProxyClients.kt`): the proxy's password (held only while the
+  dialog is open, `jav.brain.ProxyAdmin`), then every device in cap.conf (online dot, platform, "this device"), remove (a
+  confirm), add from a pasted pairing block. Needs a proxy with `DELETE /clients/<uuid>` (Jav-CAP after 0.1.4).
+- Allow buttons: `SpecialAccess.requestFor` asks for that capability's own permissions; denied twice → app info.
+

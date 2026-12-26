@@ -440,9 +440,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 javy.saveBrain(cfg.copy(model = cfg.model.copy(processor = processor)), restart = true)
             }
         }
-        if (javy.platform.kind == "android") Section("App language") {
-            Choice(Strings.languages, s.uiLanguage) { v -> javy.updateSettings { it.copy(uiLanguage = v) }; javy.platform.setAppLanguage(v) }
-        }
+        // App language (owner): not here; Android's app info → Language sets it (AppLanguage keeps the setting in step).
         Section("Interrupt") {
             // Talking while Jav thinks or acts (owner): only after the wake word by default.
             Choice(listOf("anytime" to "Anytime", "keyword" to "On keyword", "add" to "Add information", "never" to "Never"), cfg.interrupt) { v ->
@@ -532,6 +530,12 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 if (url.isBlank()) connect() else asking = true
             }
             if (asking) PairDialog(onDismiss = { asking = false }) { password -> javy.platform.pairProxy(url.trim(), pin.trim(), password).also { if (it == null) { asking = false; connect() } } }
+            // The proxy's clients (owner): view, add, remove; the password is asked when it opens and not kept.
+            var managing by remember { mutableStateOf(false) }
+            if (cfg.capUrl.isNotBlank()) OutlinedButton({ managing = true }) { Text(tr("Manage clients"), color = Color.White) }
+            if (managing) ProxyClientsDialog(cfg.capUrl, cfg.capFingerprint,
+                own = listOfNotNull(dcm?.config?.value?.uuid?.let { it.lowercase() to "this device" }).toMap(),
+                onDismiss = { managing = false })
         }
         // Proxy Offload (owner): this Jav's thinking runs on another Jav's model, through the proxy (hearing, actions and
         // the voice stay here). None / Enabled (always; picks among the chosen Javs, any if none is chosen) / If available
