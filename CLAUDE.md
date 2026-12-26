@@ -148,7 +148,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - PC popup typing (owner: "can't type"): KWin never gives the keyboard to the override-redirect popup, so a click on its type
   box opens `TypingWindow`, a small UTILITY dialog exactly over the box (bounds from `JavyPanel.typeElsewhere`), owned
   by the popup: KWin focuses it and marks it transient, and Polonium doesn't tile transient windows (the free-standing
-  window got tiled). Enter sends, Esc / focus lost closes it.
+  window got tiled). Enter sends, Esc / focus lost closes it. The popup stays stacked above it (override-redirect), so its own box isn't drawn while
+  the typing window is open (`typingElsewhere`), or the typing was hidden under it (owner).
 - Release signing (owner): local.properties `javy.signing=<path>/keystore.properties` (storeFile, storePassword, keyAlias,
   keyPassword; the key lives outside the repo, in the owner's synced Signing Keys folder). Missing = the debug key. A release
   APK can't update an installed debug one (other signature): uninstall first.

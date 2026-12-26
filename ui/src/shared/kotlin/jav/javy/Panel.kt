@@ -124,6 +124,8 @@ fun JavyPanel(
      * this with the box's bounds in the window (px) and the platform opens a small window there that can.
      */
     typeElsewhere: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
+    /** That window is open: the box keeps its place but isn't drawn (the popup is stacked above it and hid the typing). */
+    typingElsewhere: Boolean = false,
 ) {
     val settings by javy.settings.collectAsState()
     val legible = TextStyle()   // the PC popup: the shared shadow behind the blob and the words, none of their own (owner)
@@ -218,7 +220,7 @@ fun JavyPanel(
                 // The PC popup (owner): the type box only once the answer is done (not while listening or working).
                 val ready = !floating || (phase != Phase.LISTENING && phase != Phase.THINKING && (turn == null || turn.finished))
                 AnimatedVisibility(ready, enter = fadeIn(SafeTween()) + androidx.compose.animation.expandVertically(SafeTween()), exit = fadeOut(SafeTween()) + androidx.compose.animation.shrinkVertically(SafeTween())) {
-                    InputBar(javy, onDark, floating = floating, typeElsewhere = typeElsewhere)
+                    Box(Modifier.alpha(if (typingElsewhere) 0f else 1f)) { InputBar(javy, onDark, floating = floating, typeElsewhere = typeElsewhere) }
                 }
             }
         } else {

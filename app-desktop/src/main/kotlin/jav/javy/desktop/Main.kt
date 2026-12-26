@@ -596,6 +596,7 @@ private fun Overlay(javy: Javy) {
                 .animateContentSize(androidx.compose.animation.core.tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                 .padding(vertical = 14.dp)) {
                 JavyPanel(javy, blobTop = true, modifier = Modifier.fillMaxWidth(), blobSize = 120.dp, onDark = true, onlyRecent = true, fill = false, floating = true,
+                    typingElsewhere = typeAt != null,
                     typeElsewhere = { r ->
                         val d = density
                         typeAt = java.awt.Rectangle(window.x + (r.left / d).toInt(), window.y + (r.top / d).toInt(), (r.width / d).toInt(), (r.height / d).toInt())
