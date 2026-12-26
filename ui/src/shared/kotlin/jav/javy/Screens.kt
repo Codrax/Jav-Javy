@@ -888,6 +888,7 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Customi
                     "jav" -> "Jav  (Jav, Javy, Jav jav, Jarvis)"
                     "janette" -> "Janette  (Janette, Jane, Janet)"
                     "youdevice" -> "You Device  (You Device, YouDevy)"
+                    "jamey" -> "Jamey  (Jamey, Jamy, Jay)"
                     else -> label.replaceFirstChar { it.uppercase() }
                 },
                     if (on && others == 0) tr("The last one stays on") else null, on, enabled = !(on && others == 0)) { want ->
