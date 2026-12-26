@@ -130,6 +130,13 @@ class Javy(
         }
     }
 
+    /** The owner closed Jav: stop listening, and stop the request being worked on (owner's call). */
+    fun cancel() {
+        brain.value?.cancel()
+        listenOnce = false
+        scope.launch { va.value?.end() }
+    }
+
     fun updateSettings(f: (JavySettings) -> JavySettings) {
         _settings.update(f)
         platform.saveSettings(_settings.value)

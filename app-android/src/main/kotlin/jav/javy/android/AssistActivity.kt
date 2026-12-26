@@ -69,9 +69,11 @@ class AssistActivity : ComponentActivity() {
             val scrim = remember { Animatable(0f) }
             val scope = rememberCoroutineScope()
             var closing by remember { mutableStateOf(false) }
-            fun close() {
+            // byOwner: tap outside / Back: the request is cancelled too (owner's call). The idle auto-close isn't.
+            fun close(byOwner: Boolean = true) {
                 if (closing) return
                 closing = true
+                if (byOwner) javy.cancel()
                 scope.launch {
                     launch { scrim.animateTo(0f, tween(260)) }
                     open.animateTo(0f, tween(240))
@@ -79,7 +81,7 @@ class AssistActivity : ComponentActivity() {
                     @Suppress("DEPRECATION") overridePendingTransition(0, 0)
                 }
             }
-            closeRequest = ::close
+            closeRequest = { close() }
             LaunchedEffect(Unit) {
                 launch { scrim.animateTo(1f, tween(320)) }
                 open.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow))
@@ -87,7 +89,7 @@ class AssistActivity : ComponentActivity() {
             // Close ~8 s after Jav is done and no longer listening.
             LaunchedEffect(phase, turns) {
                 val busy = phase == Phase.LISTENING || phase == Phase.THINKING || turns.shown().firstOrNull()?.finished == false
-                if (!busy) { delay(8_000); close() }
+                if (!busy) { delay(8_000); close(byOwner = false) }
             }
             BackHandler { close() }
             val rise = with(LocalDensity.current) { 140.dp.toPx() }

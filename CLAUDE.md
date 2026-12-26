@@ -67,6 +67,9 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   ask-first mode (CapClient.askTrust → ProxyTrust): the connection is refused (nothing sent), a large warning shows
   the fingerprint(s) (PC: its own always-on-top window; phone: a dialog + a high-priority notification), "Trust"
   pins it (capFingerprint) and reconnects. The device link (pairing key, HMAC) was already safe against this.
+- Closing the phone's overlay yourself (tap outside, Back) cancels: `Javy.cancel()` → `Supervisor.cancel()` (stops the
+  turn's job, native generation stops at the next token, queued input dropped, the session ignored) + VA `end()`.
+  The idle auto-close doesn't cancel. What already ran stays done.
 - A new wake clears the screen: only turns started after the last wake are shown (`Javy.wokeAt`).
 - "Type to Jav" box: a switch, default off on the phone and on on the PC. The wake chime peaks around −20 dBFS.
 - Phone: "Open on wake word" (default on) brings up AssistActivity when Jav wakes, through
