@@ -169,6 +169,9 @@ class Javy(
         }
     }
 
+    /** What's typed in the type box and not sent yet: kept when the box closes. */
+    val draft = MutableStateFlow("")
+
     /** Jav is listening, thinking, answering or speaking: what a second press of the Talk shortcut cancels. */
     val busy: Boolean get() = phase.value == Phase.LISTENING || phase.value == Phase.THINKING ||
         turns.value.shown().firstOrNull()?.let { !it.finished } == true || output.value?.speaking?.value == true

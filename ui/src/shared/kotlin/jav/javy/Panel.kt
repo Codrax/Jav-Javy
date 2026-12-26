@@ -431,21 +431,25 @@ fun labelFor(a: PlannedAction): String {
 @Composable
 fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier, floating: Boolean = false,
              typeElsewhere: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, autoFocus: Boolean = false, onSent: () -> Unit = {}) {
-    var text by rememberSaveable { mutableStateOf("") }
+    // Kept in Javy (owner: closing the PC's typing box lost what was typed); cleared once sent.
+    val text by javy.draft.collectAsState()
     val bg = if (floating) Color.White else if (onDark) Color.White.copy(alpha = 0.1f) else Color(0xFFF0F0F5)
     val fg = if (onDark && !floating) Color.White else Ink
     val shape = RoundedCornerShape(if (floating) 14.dp else 26.dp)
-    fun send() { if (text.isNotBlank()) { javy.send(text); text = ""; onSent() } }
+    fun send() { if (text.isNotBlank()) { javy.send(text); javy.draft.value = ""; onSent() } }
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
     Row(modifier.onGloballyPositioned { bounds = it.boundsInWindow() }
-        .then(if (typeElsewhere != null) Modifier.clickable { typeElsewhere(bounds) } else Modifier).fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = 16.dp)
+        .fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = 16.dp)
         .then(if (floating) Modifier.shadow(8.dp, shape, ambientColor = Color.Black.copy(alpha = 0.3f)) else Modifier).clip(shape).background(bg)
+        // Only the box itself, and no button flash (owner).
+        .then(if (typeElsewhere != null) Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { typeElsewhere(bounds) } else Modifier)
         .padding(start = 18.dp, end = 6.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (text.isEmpty()) Text(tr("Type…"), color = fg.copy(alpha = 0.45f), fontSize = 16.sp)
-            if (typeElsewhere == null) BasicTextField(text, { text = it }, singleLine = true, textStyle = TextStyle(color = fg, fontSize = 16.sp),
+            else if (typeElsewhere != null) Text(text, color = fg, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (typeElsewhere == null) BasicTextField(text, { javy.draft.value = it }, singleLine = true, textStyle = TextStyle(color = fg, fontSize = 16.sp),
                 cursorBrush = SolidColor(fg), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth().focusRequester(focus))
         }
