@@ -102,6 +102,12 @@ class Javy(
         .stateIn(scope, SharingStarted.Eagerly, EngineSnapshot())
     val turns: StateFlow<List<Turn>> = brain.flatMapLatest { it?.turns ?: flowOf(emptyList()) }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    /** Downloads and other background jobs Jav started (their progress bars). */
+    val jobs: StateFlow<List<jav.brain.BackgroundJob>> = brain.flatMapLatest { it?.jobs ?: flowOf(emptyList()) }
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    private val _reactivated = MutableStateFlow(0L)
+    /** A background job ended and Jav spoke up on its own (owner: "Jav will re-activate"): the PC popup shows again. */
+    val reactivated: StateFlow<Long> = _reactivated.asStateFlow()
     val live: StateFlow<BrainEvent?> = brain.flatMapLatest { it?.live ?: flowOf(null) }
         .stateIn(scope, SharingStarted.Eagerly, null)
     private val brainState: StateFlow<String> = brain.flatMapLatest { it?.state ?: flowOf("starting") }
@@ -145,6 +151,17 @@ class Javy(
                 if (seen >= 0 && s.wakeCount > seen) { _wokeAt.value = System.currentTimeMillis(); runCatching { platform.onWake() } }
                 if (seen >= 0 && s.wakeCount > seen && settings.value.chime) runCatching { platform.playChime(settings.value.wakeSound) }
                 seen = s.wakeCount
+            }
+        }
+        // A background job's own turn (a download finished): Jav comes back on screen, as on a wake (no chime, no listening).
+        scope.launch {
+            var seen = -1L
+            turns.collect { l ->
+                val newest = l.maxOfOrNull { it.id } ?: 0L
+                if (seen >= 0) l.filter { it.id > seen && it.source == "job" }.maxByOrNull { it.id }?.let {
+                    _reactivated.value = System.currentTimeMillis(); runCatching { platform.onWake() }
+                }
+                seen = maxOf(seen, newest)
             }
         }
         // The brain can open this app's settings ("Jav, open your settings").

@@ -178,3 +178,6 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   and device control merged, newest first, filter by module, debug lines optional, Copy. Steps per request (owner: 15 by
   default, a ceiling only): Settings → Steps per request (the brain's `maxSteps`). Wake chime, typing box, open on wake
   and blob position live in Customize (owner); no Listening switch in the pages (pill, tile and tray have it).
+- Background jobs (owner): a download's progress bar in the answer card (`JobBar`, from `Javy.jobs` for `Turn.jobs`); when
+  a job ends the brain makes a turn of its own and Javy comes back on screen (`Javy.reactivated`: PC popup shown, phone
+  overlay through `onWake`, no chime).

@@ -186,7 +186,8 @@ fun JavyPanel(
             exit = fadeOut() + slideOutVertically()) {
             turn?.let { t ->
                 val brain by javy.brain.collectAsState()
-                AnswerCard(t, Modifier.padding(horizontal = 16.dp), radius = if (floating) 14.dp else 24.dp,
+                val jobs by javy.jobs.collectAsState()
+                AnswerCard(t, Modifier.padding(horizontal = 16.dp), radius = if (floating) 14.dp else 24.dp, jobs = jobs.filter { it.key in t.jobs },
                     searchUrl = { q -> brain?.config?.let { jav.brain.WebSearch.browserUrl(it, q) } }, onSuggestion = javy::useSuggestion)
             }
         }
@@ -265,7 +266,7 @@ private fun ShadowBehind(content: @Composable () -> Unit) {
 
 /** The white popup: progress lines and what Jav did (icons), then the answer, typed out as it arrives. */
 @Composable
-fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, searchUrl: (String) -> String? = { null },
+fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, jobs: List<jav.brain.BackgroundJob> = emptyList(), searchUrl: (String) -> String? = { null },
                onSuggestion: (jav.brain.Suggestion) -> Unit = {}) {
     Surface(modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(if (radius < 20.dp) 8.dp else 18.dp, RoundedCornerShape(radius), ambientColor = Color.Black.copy(alpha = 0.3f)),
         shape = RoundedCornerShape(radius), color = Color.White) {
@@ -304,6 +305,8 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, se
                             .distinctBy { it.thumb }
                     }
                     if (pics.isNotEmpty()) PictureRow(pics)
+                    // Background jobs (owner: a progress bar; shown again when asked about).
+                    for (j in jobs) JobBar(j)
                     // What a generator made, shown as is (owner: "they should be in the output as well").
                     val made = remember(turn.id, turn.steps.size) {
                         (turn.steps.flatMap { it.outcomes } + turn.outcomes).filter { it.ok && it.action == "random.generate" }
@@ -322,6 +325,29 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, se
             if (pills) SuggestionPills(turn.suggestions, onSuggestion, Modifier.padding(top = 2.dp))
         }
         }
+    }
+}
+
+/** One background job: its name, a progress bar, how far (owner: "it will have a progress bar"). */
+@Composable
+private fun JobBar(j: jav.brain.BackgroundJob) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF3F4F8)).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(j.title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(when (j.state) { "running" -> if (j.percent >= 0) "${j.percent} %" else tr("Downloading"); "done" -> tr("Done"); "cancelled" -> tr("Cancelled"); else -> tr("Failed") },
+                color = if (j.state == "failed") Color(0xFFC62828) else Muted, fontSize = 13.sp)
+        }
+        val bar = Color(0xFF5B6CF0)
+        if (j.state == "running" && j.percent < 0) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = bar, trackColor = Color(0xFFE1E3EC))
+        else {
+            val p by androidx.compose.animation.core.animateFloatAsState(if (j.state == "done") 1f else j.percent.coerceAtLeast(0) / 100f, SafeTween())
+            androidx.compose.material3.LinearProgressIndicator({ p }, Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                color = if (j.state == "failed") Color(0xFFC62828) else bar, trackColor = Color(0xFFE1E3EC), drawStopIndicator = {})
+        }
+        val line = when (j.state) { "running" -> j.detail; "failed" -> j.error.orEmpty(); "done" -> j.path.orEmpty(); else -> "" }
+        if (line.isNotBlank()) Text(line, color = Muted, fontSize = 12.sp, maxLines = 2)
     }
 }
 

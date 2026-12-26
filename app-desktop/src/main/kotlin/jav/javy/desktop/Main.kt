@@ -549,6 +549,9 @@ private fun Overlay(javy: Javy) {
     val wokeAt by javy.wokeAt.collectAsState()
     val newest = turns.shown().firstOrNull()?.id
     LaunchedEffect(wokeAt, newest) { dismissed = false }
+    // A background job ended (a download): Jav is back on screen on its own (owner).
+    val reactivated by javy.reactivated.collectAsState()
+    LaunchedEffect(reactivated) { if (reactivated > 0) { lastActive = System.currentTimeMillis(); dismissed = false } }
     // Where the typing window sits (screen, AWT units), while it's open: the popup can't take the keyboard itself.
     var typeAt by remember { mutableStateOf<java.awt.Rectangle?>(null) }
     var overlayRef by remember { mutableStateOf<java.awt.Window?>(null) }

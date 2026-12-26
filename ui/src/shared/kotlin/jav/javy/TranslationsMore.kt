@@ -338,6 +338,10 @@ internal val German: Map<String, String> = mapOf(
     "The list I use most" to "Die Liste, die ich am meisten nutze",
     "New events go to" to "Neue Termine kommen in",
     "The main calendar" to "Der Hauptkalender",
+    "Downloading" to "Wird geladen",
+    "Done" to "Fertig",
+    "Cancelled" to "Abgebrochen",
+    "Failed" to "Fehlgeschlagen",
 )
 
 internal val Spanish: Map<String, String> = mapOf(
@@ -676,6 +680,10 @@ internal val Spanish: Map<String, String> = mapOf(
     "The list I use most" to "La lista que más uso",
     "New events go to" to "Los eventos nuevos van a",
     "The main calendar" to "El calendario principal",
+    "Downloading" to "Descargando",
+    "Done" to "Listo",
+    "Cancelled" to "Cancelado",
+    "Failed" to "Falló",
 )
 
 internal val French: Map<String, String> = mapOf(
@@ -1014,6 +1022,10 @@ internal val French: Map<String, String> = mapOf(
     "The list I use most" to "La liste que j'utilise le plus",
     "New events go to" to "Les nouveaux événements vont dans",
     "The main calendar" to "Le calendrier principal",
+    "Downloading" to "Téléchargement",
+    "Done" to "Terminé",
+    "Cancelled" to "Annulé",
+    "Failed" to "Échec",
 )
 
 internal val Italian: Map<String, String> = mapOf(
@@ -1352,6 +1364,10 @@ internal val Italian: Map<String, String> = mapOf(
     "The list I use most" to "La lista che uso di più",
     "New events go to" to "I nuovi eventi vanno in",
     "The main calendar" to "Il calendario principale",
+    "Downloading" to "Download in corso",
+    "Done" to "Fatto",
+    "Cancelled" to "Annullato",
+    "Failed" to "Non riuscito",
 )
 
 internal val Portuguese: Map<String, String> = mapOf(
@@ -1690,4 +1706,8 @@ internal val Portuguese: Map<String, String> = mapOf(
     "The list I use most" to "A lista que mais uso",
     "New events go to" to "Os novos eventos vão para",
     "The main calendar" to "O calendário principal",
+    "Downloading" to "A transferir",
+    "Done" to "Concluído",
+    "Cancelled" to "Cancelado",
+    "Failed" to "Falhou",
 )

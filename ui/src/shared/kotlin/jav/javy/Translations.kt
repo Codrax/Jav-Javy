@@ -332,4 +332,8 @@ internal val Romanian: Map<String, String> = mapOf(
     "The list I use most" to "Lista pe care o folosesc cel mai mult",
     "New events go to" to "Evenimentele noi merg în",
     "The main calendar" to "Calendarul principal",
+    "Downloading" to "Se descarcă",
+    "Done" to "Gata",
+    "Cancelled" to "Anulat",
+    "Failed" to "Eșuat",
 )
