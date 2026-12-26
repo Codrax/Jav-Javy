@@ -226,16 +226,12 @@ fun main(args: Array<String>) {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     scope.launch { brainFlow.flatMapLatest { it?.logEvents ?: flowOf() }.collect { log("brain", it.level.name, it.message) } }
 
-    // ---- device control: Javy's own config in ~/.config/javy/dcm (owner: the standalone Jav-DCM app keeps its dcm.conf in
-    // ~/.config/jav-dcm for devices without Javy; the two never share settings). First start: the standalone one's identity
-    // (uuid, key, TLS certificate) is copied, so the proxy still knows this PC. It dials the brain's proxy.
+    // ---- device control: Javy's own, in ~/.config/javy/dcm (owner: ~/.config/jav-dcm belongs to the standalone Jav-DCM
+    // CLI, for devices without Javy; Javy never reads or writes it). Its own identity: Save & connect registers it with the
+    // proxy. It dials the brain's proxy.
     val dcm: DcmEngine? = if ("no-dcm" in opts) null else {
         val dir = File(conf, "dcm").apply { mkdirs() }
         val confFile = File(dir, "dcm.conf")
-        val standalone = File(xdg, "jav-dcm")
-        if (!confFile.isFile) listOf("dcm.conf", "dcm-tls.p12").forEach { n ->
-            File(standalone, n).takeIf { it.isFile }?.copyTo(File(dir, n))?.also { log("dcm", "INFO", "identity copied from $standalone: $n") }
-        }
         val caps = desktopCapabilities()
         val (loaded, created) = DcmConfigFile.load(confFile, host)
         var cfg = loaded
