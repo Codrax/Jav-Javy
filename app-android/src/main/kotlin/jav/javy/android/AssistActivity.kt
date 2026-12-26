@@ -73,7 +73,9 @@ class AssistActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         current = java.lang.ref.WeakReference(this)
         enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(false)
+        // Over the lock screen too (owner), and a voice wake with the screen off turns it on. The phone stays locked:
+        // anything that needs it unlocked (Javy's settings, other apps) asks for the unlock as usual.
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(fromWake(intent)) }
         JavyService.start(this)
         val javy = JavyRuntime.get(this)
         if (!fromWake(intent)) wake()
@@ -142,7 +144,11 @@ class AssistActivity : ComponentActivity() {
     override fun onResume() { super.onResume(); Visible.assist = true }
     override fun onPause() { Visible.assist = false; super.onPause() }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (!fromWake(intent)) wake() }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent); setIntent(intent)
+        if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(fromWake(intent))
+        if (!fromWake(intent)) wake()
+    }
 
     /** Opened by the wake word: the session is already open, don't start another. */
     private fun fromWake(i: Intent?) = i?.getBooleanExtra(EXTRA_FROM_WAKE, false) == true
