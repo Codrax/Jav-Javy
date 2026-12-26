@@ -159,7 +159,8 @@ class Javy(
         scope.launch {
             var sawSession = false
             vaSnapshot.collect { s ->
-                if (!listenOnce) { sawSession = false; return@collect }
+                // Safety net: idle, not a one-off, listening off → no mic, whatever started it.
+                if (!listenOnce) { sawSession = false; if (s.running && s.state == VaState.LISTENING && !listensNow) va.value?.stop(); return@collect }
                 if (s.state != VaState.LISTENING) sawSession = true
                 else if (sawSession) {
                     listenOnce = false; sawSession = false
@@ -180,7 +181,9 @@ class Javy(
     fun cancel() {
         brain.value?.cancel()
         listenOnce = false
-        scope.launch { va.value?.end() }
+        // Opened while not listening (assistant gesture, a tap) and closed by hand: the mic stops again (owner: "Not
+        // listening" and still woke on the wake word; this left the engine running).
+        scope.launch { va.value?.end(); if (!listensNow) va.value?.stop() }
         scope.launch { output.value?.stop() }
     }
 
