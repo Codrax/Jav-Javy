@@ -40,6 +40,8 @@ interface JavyPlatform {
     fun saveOutput(c: jav.output.OutputConfig) {}
     /** Where speech recognition may run ("auto", "npu", "cpu"); empty = no choice (the PC). */
     val vpuProcessors: List<String> get() = emptyList()
+    /** The app's language changed in Settings (Android: also Android's own per-app language). "" = the system's. */
+    fun setAppLanguage(code: String) {}
     /** Reloads speech recognition with its saved config (the processor changed). */
     fun restartVpu() {}
     /** Persists the brain's config. [restart]: the model or the proxy changed, so the brain is reloaded. */

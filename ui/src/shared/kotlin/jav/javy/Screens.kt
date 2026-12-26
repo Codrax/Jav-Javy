@@ -179,8 +179,8 @@ private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomi
                 Text(brain?.config?.name ?: "Jav", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 ListeningPill(javy)
-                IconButton(onCustomize) { Icon(Icons.Filled.Face, "Customize", tint = Color.White.copy(alpha = 0.8f)) }
-                IconButton(onSettings) { Icon(Icons.Filled.Settings, "Settings", tint = Color.White.copy(alpha = 0.8f)) }
+                IconButton(onCustomize) { Icon(Icons.Filled.Face, tr("Customize"), tint = Color.White.copy(alpha = 0.8f)) }
+                IconButton(onSettings) { Icon(Icons.Filled.Settings, tr("Settings"), tint = Color.White.copy(alpha = 0.8f)) }
             }
             JavyPanel(javy, blobTop, Modifier.weight(1f).fillMaxWidth().padding(top = if (blobTop) 12.dp else 0.dp), blobSize = 240.dp)
         }
@@ -403,7 +403,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             }
         }
         if (javy.platform.kind == "android") Section("App language") {
-            Choice(Strings.languages, s.uiLanguage) { v -> javy.updateSettings { it.copy(uiLanguage = v) } }
+            Choice(Strings.languages, s.uiLanguage) { v -> javy.updateSettings { it.copy(uiLanguage = v) }; javy.platform.setAppLanguage(v) }
         }
         Section("Interrupt") {
             // Talking while Jav thinks or acts (owner): only after the wake word by default.

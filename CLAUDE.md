@@ -118,7 +118,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   of its own: KDE has no GetSessionIdleTime) and `LastTouch.kt` (phone). PC popup: 24 dp around the shadow (440 dp wide).
 - UI language (owner: only Javy, not the module apps): `Strings.kt` (`tr("English text")`, `{0}` placeholders), tables in
   `Translations.kt` (Romanian so far; a missing key shows the English). Android: Settings → App language (System / English /
-  Română); PC: the system's language. Section / SwitchRow / Choice / Screen titles translate themselves.
+  Română), the same setting as Android's app info → Language (`locales_config.xml`, LocaleManager; `AppLanguage.kt`
+  keeps both in step, synced when an activity starts); PC: the system's language. Section / SwitchRow / Choice / Screen titles translate themselves.
 - Unload now (Settings → Free memory when idle, and the PC tray): `Javy.unloadNow()` frees the brain's model and Whisper.
 - PC popup animations are tweens, never springs (`SafeTween`): the popup resizes its window mid-frame and Compose Desktop
   then handed a spring an earlier frame time → "AnimationVector cannot contain a NaN", the popup died.

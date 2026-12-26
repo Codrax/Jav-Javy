@@ -71,6 +71,7 @@ class AssistActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppLanguage.sync(this)   // app info → Language may have changed
         current = java.lang.ref.WeakReference(this)
         enableEdgeToEdge()
         // Over the lock screen too (owner), and a voice wake with the screen off turns it on. The phone stays locked:

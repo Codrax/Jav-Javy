@@ -34,6 +34,7 @@ import jav.javy.Page
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppLanguage.sync(this)   // app info → Language may have changed
         // The status bar shows the app's background (light icons on it).
         val bar = jav.javy.JavyBackground.toArgb()
         enableEdgeToEdge(statusBarStyle = androidx.activity.SystemBarStyle.dark(bar), navigationBarStyle = androidx.activity.SystemBarStyle.dark(bar))

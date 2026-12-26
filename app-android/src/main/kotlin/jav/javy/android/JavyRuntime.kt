@@ -74,7 +74,14 @@ object JavyRuntime {
             runCatching { (Visible.activity?.get() ?: ctx).startActivity(i) }
         }
         val prefs = ctx.getSharedPreferences("javy", Context.MODE_PRIVATE)
-        val settings = prefs.getString("settings", null)?.let { runCatching { JavyJson.decodeFromString(JavySettings.serializer(), it) }.getOrNull() } ?: JavySettings()
+        val saved = prefs.getString("settings", null)?.let { runCatching { JavyJson.decodeFromString(JavySettings.serializer(), it) }.getOrNull() } ?: JavySettings()
+        // Android's per-app language (app info → Language) wins over what Javy saved; the first time, Javy's own pick
+        // goes to Android instead (it was only kept by Javy before).
+        if (!prefs.getBoolean("languageToAndroid", false)) {
+            if (saved.uiLanguage.isNotBlank()) AppLanguage.set(ctx, saved.uiLanguage)
+            prefs.edit().putBoolean("languageToAndroid", true).apply()
+        }
+        val settings = AppLanguage.get(ctx)?.let { saved.copy(uiLanguage = it) } ?: saved
         return Javy(settings, AndroidPlatform(ctx), VaHolder.engine, VpuHolder.engine, BrainHolder.brain, MutableStateFlow(DcmHolder.engine(ctx)),
             jav.output.android.OutputHolder.engine)
             .also { javy = it }
@@ -109,6 +116,7 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
         jav.brain.ModelStore(jav.brain.android.BrainHolder.modelDir(ctx), if (npu) "android-npu" else "android")
     }
     override val vpuProcessors by lazy { VpuHolder.processors(ctx) }
+    override fun setAppLanguage(code: String) = AppLanguage.set(ctx, code)
     override fun restartVpu() { Thread { VpuHolder.restart(ctx) }.start() }
 
     override fun saveBrain(c: BrainConfig, restart: Boolean) {
