@@ -218,6 +218,8 @@ fun main(args: Array<String>) {
                 c.unloadAfterMin * 60_000L, System::currentTimeMillis).also { kotlinx.coroutines.runBlocking { it.load() } }
         }
         // An unknown / changed proxy certificate: refused, and the owner asked (the warning window below).
+        // Hard pages through the bundled headless Chromium (owner).
+        jav.brain.WebSearch.renderer = jav.brain.HeadlessBrowser.renderer(jav.brain.HeadlessBrowser.bundled(root))
         return BrainRuntime.start(c, llm, conf, linkDir, startup, askTrust = jav.javy.ProxyTrust::ask, localDevice = { localDcm.get() },
             lastInput = { LastInput.at() })
     }

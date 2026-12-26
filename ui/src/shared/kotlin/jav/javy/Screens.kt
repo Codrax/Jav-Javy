@@ -542,15 +542,9 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             }
         }
         // Owner: "limited to about 5 sub steps": a ceiling only, Jav answers as soon as it can.
-        Section("Steps per request") {
+        Section("Maximum steps per request") {
             Choice(listOf("6" to "6", "10" to "10", "15" to "15", "20" to "20", "30" to "30"), cfg.maxSteps.toString()) { v ->
                 javy.saveBrain(cfg.copy(maxSteps = v.toInt()), restart = false)
-            }
-        }
-        Section("Suggestions") {
-            // Pills under an answer (owner): links to what was found, short replies to tap.
-            SwitchRow("Suggestion pills", null, cfg.suggestions) { on ->
-                javy.saveBrain(cfg.copy(suggestions = on), restart = false)
             }
         }
         Section("Free memory when idle") {
@@ -929,6 +923,11 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Customi
         }
         if (javy.platform.kind == "android") SwitchRow("Open on wake word", null, s.openOnWake) { on ->
             javy.updateSettings { it.copy(openOnWake = on) }
+        }
+        // Pills under an answer (owner: in Customize's Javy section): links to what was found, short replies to tap.
+        brain?.let { b ->
+            val bc = remember(tick, b) { b.config }
+            SwitchRow("Suggestion pills", null, bc.suggestions) { on -> javy.saveBrain(bc.copy(suggestions = on), restart = false) }
         }
         if (javy.platform.kind == "android") Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Blob position"), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))

@@ -322,7 +322,7 @@ internal val Romanian: Map<String, String> = mapOf(
     "Logs" to "Jurnale",
     "View logs" to "Vezi jurnalele",
     "What Jav heard, decided and did lately" to "Ce a auzit, a decis și a făcut Jav în ultima vreme",
-    "Steps per request" to "Pași pe cerere",
+    "Maximum steps per request" to "Număr maxim de pași pe cerere",
     "Show debug lines" to "Afișează liniile de depanare",
     "Nothing logged yet." to "Nimic înregistrat încă.",
     "All" to "Toate",

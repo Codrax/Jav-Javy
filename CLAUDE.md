@@ -141,7 +141,7 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Suggestion pills (owner): under a finished answer, the last thing in the card's scroll (outside it they got squashed on the phone): links
   with a link icon (site address, or a found file / folder opened on its device), then short replies that send themselves
   as typed input (`Javy.useSuggestion`). Copy (copy icon, "Copied" after a tap) and Save as file (`JavyPlatform.saveTextFile`: PC
-  FileDialog SAVE in ~/Downloads, phone CreateDocument from the screen in front, overlay too) for generated values. Settings → Suggestions (the brain's `suggestions`, no restart).
+  FileDialog SAVE in ~/Downloads, phone CreateDocument from the screen in front, overlay too) for generated values. Customize → Javy → Suggestion pills (the brain's `suggestions`, no restart; owner).
 - Permissions (owner): Settings → Allowed on this device has a Disable / Ask / Enable select per capability, and per
   action when you open one (DCM levels). Ask: `ActionConfirm` (one popup at a time) → PC: its own always-on-top window;
   phone: a dialog in MainActivity / AssistActivity + a high-priority notification that opens Javy. Labels (owner):
@@ -175,8 +175,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Allow buttons: `SpecialAccess.requestFor` asks for that capability's own permissions; denied twice → app info.
 
 - Logs (owner): Settings → View logs (`Logs.kt`, Page.LOGS): the in-memory logs of voice activation, speech, the brain
-  and device control merged, newest first, filter by module, debug lines optional, Copy. Steps per request (owner: 15 by
-  default, a ceiling only): Settings → Steps per request (the brain's `maxSteps`). Wake chime, typing box, open on wake
+  and device control merged, newest first, filter by module, debug lines optional, Copy. Maximum steps per request (owner: 15 by
+  default, a ceiling only): Settings → Maximum steps per request (the brain's `maxSteps`). Wake chime, typing box, open on wake
   and blob position live in Customize (owner); no Listening switch in the pages (pill, tile and tray have it).
 - Background jobs (owner): a download's progress bar in the answer card (`JobBar`, from `Javy.jobs` for `Turn.jobs`); when
   a job ends the brain makes a turn of its own and Javy comes back on screen (`Javy.reactivated`: PC popup shown, phone

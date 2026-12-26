@@ -31,6 +31,8 @@ for w in ggml-base.en-q8_0.bin ggml-base-q8_0.bin; do
     link "$jav/Jav-VPU/models/whisper/$w"                        "$d/Jav-VPU/models/whisper/$w"
 done
 link "$jav/Jav-Output/models/kokoro-int8-multi-lang-v1_0"      "$d/Jav-Output/models/kokoro-int8-multi-lang-v1_0"
+# The headless Chromium the brain reads hard pages with (Jav-Brain/scripts/fetch-chromium.sh), when fetched.
+[ -d "$jav/Jav-Brain/chromium" ] && link "$jav/Jav-Brain/chromium" "$d/Jav-Brain/chromium"
 # The brain: the model in use (and its image model); others download from Settings → Brain → Models into data/.
 model="$(python3 -c 'import json,os; print(json.load(open(os.path.expanduser("~/.config/javy/brain.json")))["model"]["path"])' 2>/dev/null || echo llm/Qwen3.5-4B-Q4_K_M.gguf)"
 link "$jav/Jav-Brain/models/$model"                             "$d/Jav-Brain/models/$model"
