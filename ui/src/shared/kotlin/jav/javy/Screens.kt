@@ -684,7 +684,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
         }
         Section("Allowed on this device") {
             caps.forEach { c ->
-                if (c.available) LevelRow(c, d)
+                if (c.available) { LevelRow(c, d); javy.platform.CapabilityExtra(c.id) }
                 else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(c.title, color = Color.White.copy(alpha = 0.6f), fontSize = 16.sp)

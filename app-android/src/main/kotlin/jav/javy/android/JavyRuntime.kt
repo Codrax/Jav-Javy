@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -211,6 +212,29 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
             else -> SpecialAccess.requestForEnabled(a)
         }
         return true
+    }
+
+    /** Tasks.org (capability "android"): the list new tasks go to (owner: "next to the Tasks.org permission"). */
+    @Composable
+    override fun CapabilityExtra(id: String) {
+        if (id != "android") return
+        var lists by remember { mutableStateOf(emptyList<jav.dcm.android.TasksOrg.TaskList>()) }
+        var chosen by remember { mutableStateOf(jav.dcm.android.TasksOrg.defaultList(ctx)) }
+        var open by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { lists = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { jav.dcm.android.TasksOrg.writableLists(ctx) } }
+        if (lists.isEmpty()) return
+        Row(Modifier.fillMaxWidth().then(androidx.compose.foundation.layout.PaddingValues(start = 12.dp).let { Modifier.padding(it) }), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(tr("New tasks go to"), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.weight(1f))
+            androidx.compose.foundation.layout.Box {
+                androidx.compose.material3.TextButton({ open = true }) {
+                    Text(lists.firstOrNull { it.id == chosen }?.title ?: tr("The list I use most"), color = Color.White)
+                }
+                androidx.compose.material3.DropdownMenu(open, { open = false }) {
+                    androidx.compose.material3.DropdownMenuItem({ Text(tr("The list I use most")) }, { chosen = 0L; jav.dcm.android.TasksOrg.setDefaultList(ctx, 0L); open = false })
+                    for (l in lists) androidx.compose.material3.DropdownMenuItem({ Text(l.title) }, { chosen = l.id; jav.dcm.android.TasksOrg.setDefaultList(ctx, l.id); open = false })
+                }
+            }
+        }
     }
 
     @Composable

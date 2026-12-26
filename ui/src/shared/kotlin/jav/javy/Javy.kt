@@ -61,6 +61,8 @@ interface JavyPlatform {
     suspend fun pairProxy(url: String, fingerprint: String, password: String): String? = "not supported here"
     /** Platform rows at the end of Settings (phone: default assistant, Shizuku). */
     @Composable fun ExtraSettings() {}
+    /** More for one capability, under its row in "Allowed on this device" (phone: Tasks.org's default list). */
+    @Composable fun CapabilityExtra(id: String) {}
     /** A file the owner picks (PC: a file dialog, phone: Android's picker), its text; null = cancelled / not here. */
     suspend fun pickTextFile(): String? = null
     /** A save-as dialog for [text] (the Save as file pill, owner); false when cancelled or not possible. */

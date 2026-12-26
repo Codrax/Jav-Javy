@@ -328,4 +328,6 @@ internal val Romanian: Map<String, String> = mapOf(
     "All" to "Toate",
     "Voice activation" to "Activare vocală",
     "Speech" to "Vorbire",
+    "New tasks go to" to "Sarcinile noi merg în",
+    "The list I use most" to "Lista pe care o folosesc cel mai mult",
 )

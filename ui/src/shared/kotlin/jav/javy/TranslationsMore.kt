@@ -334,6 +334,8 @@ internal val German: Map<String, String> = mapOf(
     "All" to "Alle",
     "Voice activation" to "Sprachaktivierung",
     "Speech" to "Sprache",
+    "New tasks go to" to "Neue Aufgaben kommen in",
+    "The list I use most" to "Die Liste, die ich am meisten nutze",
 )
 
 internal val Spanish: Map<String, String> = mapOf(
@@ -668,6 +670,8 @@ internal val Spanish: Map<String, String> = mapOf(
     "All" to "Todo",
     "Voice activation" to "Activación por voz",
     "Speech" to "Voz",
+    "New tasks go to" to "Las tareas nuevas van a",
+    "The list I use most" to "La lista que más uso",
 )
 
 internal val French: Map<String, String> = mapOf(
@@ -1002,6 +1006,8 @@ internal val French: Map<String, String> = mapOf(
     "All" to "Tout",
     "Voice activation" to "Activation vocale",
     "Speech" to "Parole",
+    "New tasks go to" to "Les nouvelles tâches vont dans",
+    "The list I use most" to "La liste que j'utilise le plus",
 )
 
 internal val Italian: Map<String, String> = mapOf(
@@ -1336,6 +1342,8 @@ internal val Italian: Map<String, String> = mapOf(
     "All" to "Tutto",
     "Voice activation" to "Attivazione vocale",
     "Speech" to "Parlato",
+    "New tasks go to" to "Le nuove attività vanno in",
+    "The list I use most" to "La lista che uso di più",
 )
 
 internal val Portuguese: Map<String, String> = mapOf(
@@ -1670,4 +1678,6 @@ internal val Portuguese: Map<String, String> = mapOf(
     "All" to "Tudo",
     "Voice activation" to "Ativação por voz",
     "Speech" to "Fala",
+    "New tasks go to" to "As novas tarefas vão para",
+    "The list I use most" to "A lista que mais uso",
 )
