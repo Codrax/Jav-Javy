@@ -173,6 +173,10 @@ class Javy(
             }
         }
         // The brain can open this app's settings ("Jav, open your settings").
+        // Email / chat sends: a Send / Don't send popup with the whole draft (owner: always confirmed on the client side).
+        scope.launch { brain.collect { b -> b?.confirmSend = { action, text ->
+            ActionConfirm.ask(jav.dcm.ConfirmRequest(action, kotlinx.serialization.json.JsonObject(emptyMap()), text, "Jav", timeoutMs = 120_000))
+        } } }
         scope.launch { brain.collect { it?.appActions = mapOf(
             "app.settings" to { _ -> platform.openSettings() },
             "app.quit" to { _ -> platform.quit() },

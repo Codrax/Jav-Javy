@@ -218,6 +218,7 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
     @Composable
     override fun CapabilityExtra(id: String) {
         if (id == "calendar") { CalendarPicker(); return }
+        if (id == "contacts") { ContactsPicker(); return }
         if (id != "android") return
         var lists by remember { mutableStateOf(emptyList<jav.dcm.android.TasksOrg.TaskList>()) }
         var chosen by remember { mutableStateOf(jav.dcm.android.TasksOrg.defaultList(ctx)) }
@@ -256,6 +257,28 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
                     androidx.compose.material3.DropdownMenuItem({ Text(tr("The main calendar")) }, { chosen = 0L; jav.dcm.android.PhoneCalendar.setDefaultCalendar(ctx, 0L); open = false })
                     for (c in cals) androidx.compose.material3.DropdownMenuItem({ Text(if (c.account.isNotBlank() && c.account != c.name) "${c.name}  ·  ${c.account}" else c.name) },
                         { chosen = c.id; jav.dcm.android.PhoneCalendar.setDefaultCalendar(ctx, c.id); open = false })
+                }
+            }
+        }
+    }
+
+    /** The contacts list new contacts go to (owner: like the calendar's). */
+    @Composable
+    private fun ContactsPicker() {
+        var lists by remember { mutableStateOf(emptyList<jav.dcm.android.PhoneContacts.Book>()) }
+        var chosen by remember { mutableStateOf(jav.dcm.android.PhoneContacts.defaultList(ctx)) }
+        var open by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { lists = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { jav.dcm.android.PhoneContacts.lists(ctx).map { it.first } }.getOrDefault(emptyList()) } }
+        if (lists.isEmpty()) return
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(tr("New contacts go to"), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.weight(1f))
+            androidx.compose.foundation.layout.Box {
+                androidx.compose.material3.TextButton({ open = true }) {
+                    Text(lists.firstOrNull { it.key == chosen }?.label ?: tr("The list I use most"), color = Color.White)
+                }
+                androidx.compose.material3.DropdownMenu(open, { open = false }) {
+                    androidx.compose.material3.DropdownMenuItem({ Text(tr("The list I use most")) }, { chosen = ""; jav.dcm.android.PhoneContacts.setDefaultList(ctx, ""); open = false })
+                    for (l in lists) androidx.compose.material3.DropdownMenuItem({ Text(l.label) }, { chosen = l.key; jav.dcm.android.PhoneContacts.setDefaultList(ctx, l.key); open = false })
                 }
             }
         }

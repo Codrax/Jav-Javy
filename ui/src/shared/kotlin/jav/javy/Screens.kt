@@ -219,6 +219,8 @@ fun ActionConfirmDialog() {
 fun ActionConfirmCard(p: ActionConfirm.Pending, modifier: Modifier = Modifier) {
     val lines = p.request.text.lines()
     val amber = Color(0xFFFFB443)
+    // An email or chat message Jav wrote (owner: confirmed here before it's sent): the draft as text, Send / Don't send.
+    val send = p.request.action in setOf("email.send", "email.reply", "message.send")
     Column(modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Warning, null, tint = amber, modifier = Modifier.size(32.dp))
@@ -226,12 +228,13 @@ fun ActionConfirmCard(p: ActionConfirm.Pending, modifier: Modifier = Modifier) {
         }
         if (lines.size > 1) Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(14.dp))
             .background(Color.White.copy(alpha = 0.06f)).verticalScroll(rememberScrollState()).padding(12.dp)) {
-            lines.drop(1).forEach { Text(it, color = Color.White, fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
+            if (send) androidx.compose.foundation.text.selection.SelectionContainer { Text(lines.drop(1).joinToString("\n").trim(), color = Color.White, fontSize = 14.sp) }
+            else lines.drop(1).forEach { Text(it, color = Color.White, fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
         }
-        Text(tr("Jav wants to do this on {0}.", p.request.device), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        if (!send) Text(tr("Jav wants to do this on {0}.", p.request.device), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
-            OutlinedButton({ ActionConfirm.answer(p, false) }) { Text(tr("Don't allow"), color = Color.White) }
-            Button({ ActionConfirm.answer(p, true) }, colors = ButtonDefaults.buttonColors(containerColor = amber)) { Text(tr("Allow"), color = Color.Black) }
+            OutlinedButton({ ActionConfirm.answer(p, false) }) { Text(tr(if (send) "Don't send" else "Don't allow"), color = Color.White) }
+            Button({ ActionConfirm.answer(p, true) }, colors = ButtonDefaults.buttonColors(containerColor = amber)) { Text(tr(if (send) "Send" else "Allow"), color = Color.Black) }
         }
     }
 }

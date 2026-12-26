@@ -438,7 +438,7 @@ private val OpenInBrowser: ImageVector = ImageVector.Builder("OpenInNew", 24.dp,
 
 private fun iconFor(action: String): ImageVector = when {
     action.contains("call") -> Icons.Filled.Call
-    action.contains("message") || action.contains("sms") -> Icons.Filled.Email
+    action.contains("message") || action.contains("sms") || action.startsWith("email.") -> Icons.Filled.Email
     action.startsWith("media.") -> Icons.Filled.PlayArrow
     action.endsWith(".close") || action.contains("kill") -> Icons.Filled.Close
     action.startsWith("launch.") || action.startsWith("window.") -> Icons.AutoMirrored.Filled.ExitToApp
@@ -461,7 +461,20 @@ fun labelFor(a: PlannedAction): String {
     val what = when (a.action) {
         "android-call.dial" -> tr("Call {0}", g.s("to") ?: g.s("number") ?: "")
         "android-message.send" -> tr("Message {0}", g.s("to") ?: "")
-        "android-contacts.search" -> tr("Looked up {0}", g.s("query") ?: g.s("name") ?: tr("contacts"))
+        "contacts.viewcontacts" -> tr("Looked up {0}", g.s("search")?.takeIf { it.isNotBlank() } ?: tr("contacts"))
+        "contacts.createcontact" -> tr("Added contact {0}", g.s("name") ?: "")
+        "contacts.editcontact" -> tr("Changed contact {0}", g.s("contact") ?: "")
+        "contacts.deletecontact" -> tr("Deleted contact {0}", g.s("contact") ?: "")
+        "email.viewemails" -> tr("Checked email")
+        "email.read" -> tr("Read an email")
+        "email.send" -> tr("Email to {0}", g.s("to") ?: "")
+        "email.reply" -> tr("Replied to an email")
+        "email.markallasread" -> tr("Marked emails read")
+        "email.archive" -> tr("Archived an email")
+        "message.viewchats" -> tr("Checked chats")
+        "message.readchat" -> tr("Read {0}", g.s("chat") ?: tr("a chat"))
+        "message.send" -> tr("Message {0}", g.s("chat") ?: "")
+        "message.markallasread" -> tr("Marked chats read")
         "launch.app" -> tr("Open {0}", g.s("name") ?: g.s("package") ?: tr("app"))
         "launch.open", "browser.open" -> tr("Open {0}", g.s("url") ?: g.s("path") ?: "").trim()
         "web.search" -> tr("Searched \"{0}\"", g.s("query") ?: "")
