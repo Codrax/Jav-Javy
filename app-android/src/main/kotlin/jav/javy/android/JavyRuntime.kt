@@ -121,13 +121,23 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
     }
 
     override fun onWake() {
-        if (!JavyRuntime.get(ctx).settings.value.openOnWake || Visible.any) return
-        if (JavyInteractionService.showFromWake()) return
-        // Not the default assistant: Android only lets this through with "display over other apps".
-        runCatching {
-            ctx.startActivity(android.content.Intent(ctx, AssistActivity::class.java)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(AssistActivity.EXTRA_FROM_WAKE, true))
+        if (!JavyRuntime.get(ctx).settings.value.openOnWake) return
+        if (Visible.any) { android.util.Log.d("Javy", "wake: already on screen"); return }
+        fun direct(why: String) {
+            // Android only lets this through with "display over other apps" (or while Javy is in front).
+            val r = runCatching {
+                ctx.startActivity(android.content.Intent(ctx, AssistActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(AssistActivity.EXTRA_FROM_WAKE, true))
+            }
+            android.util.Log.i("Javy", "wake: opening the overlay directly ($why): ${r.exceptionOrNull()?.message ?: "ok"}")
         }
+        if (!JavyInteractionService.showFromWake()) { direct("not bound as the assistant"); return }
+        android.util.Log.d("Javy", "wake: asked Android to show the assistant")
+        // showSession reports success even when nothing shows (owner: sometimes no overlay on a voice wake, e.g. while
+        // Android reconnects to the assistant after an update): if it isn't on screen soon, open it directly.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (!Visible.any && System.currentTimeMillis() - JavyRuntime.get(ctx).wokeAt.value < 10_000) direct("the assistant session didn't show it")
+        }, 1_500)
     }
 
     override fun quit() {

@@ -163,7 +163,7 @@ fun JavyPanel(
           run {
             Text(said.orEmpty(), color = textColor.copy(alpha = if (liveText != null) 0.75f else 0.95f), fontSize = 19.sp,
                 fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 25.sp, style = legible,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).animateContentSize())
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).then(if (floating) Modifier else Modifier.animateContentSize()))   // it clips: the text shadow showed as a box
           }
         }
     }
@@ -198,9 +198,8 @@ fun JavyPanel(
 
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (blobTop) {
-            blob()
-            if (floating) GlowBehind(said != null || hintText != null, settings.themeColor.asColor()) { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { hint(); heard() } }
-            else { hint(); heard() }
+            if (floating) ShadowBehind { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { blob(); hint(); heard() } }
+            else { blob(); hint(); heard() }
             card()
             if (fill) Spacer(Modifier.weight(1f, fill = true))
             if (showInput ?: settings.typeBoxOn(javy.platform.kind)) {
@@ -219,47 +218,28 @@ fun JavyPanel(
 }
 
 /**
- * Words over the desktop (the PC popup, owner: "under a glowy moving gradient"): a soft glow in the theme colour and two
- * neighbouring hues, drifting slowly, fading out at its edges, so the white words read on any background.
+ * The PC popup's top over the desktop (owner: "under a black moving gradient, like a shadow under the entire thing,
+ * moving slowly"): soft black ovals that fade out on their own and drift, so the blob and the white words read on any
+ * background without a box around them.
  */
 @Composable
-private fun GlowBehind(visible: Boolean, color: Color, content: @Composable () -> Unit) {
+private fun ShadowBehind(content: @Composable () -> Unit) {
     val t by androidx.compose.animation.core.rememberInfiniteTransition().animateFloat(0f, (2 * Math.PI).toFloat(),
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9_000, easing = androidx.compose.animation.core.LinearEasing)))
-    val shown by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f, androidx.compose.animation.core.tween(350))
-    val (h0, s0) = hueSat(color)
-    fun hue(shift: Float) = Color.hsv(((h0 + shift) % 360f + 360f) % 360f, (s0 * 0.9f + 0.1f).coerceIn(0f, 1f), 0.6f)
-    val a = hue(0f); val b = hue(45f); val c = hue(-45f)
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(14_000, easing = androidx.compose.animation.core.LinearEasing)))
     Box(Modifier.fillMaxWidth().drawBehind {
-        if (shown <= 0.01f) return@drawBehind
         val w = size.width; val h = size.height
-        // Soft ovals that fade out on their own (no edges), wider than tall, drifting slowly.
-        fun spot(col: Color, x: Float, y: Float, alpha: Float, width: Float) {
-            val r = h * 0.75f + 18f
+        fun spot(x: Float, y: Float, rx: Float, ry: Float, alpha: Float) {
             val center = androidx.compose.ui.geometry.Offset(x, y)
-            scale(scaleX = (width / r).coerceAtLeast(1f), scaleY = 1f, pivot = center) {
+            scale(scaleX = rx / ry, scaleY = 1f, pivot = center) {
                 drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(
-                    0f to col.copy(alpha = alpha * shown), 0.5f to col.copy(alpha = alpha * shown * 0.5f), 1f to Color.Transparent,
-                    center = center, radius = r), radius = r, center = center)
+                    0f to Color.Black.copy(alpha = alpha), 0.55f to Color.Black.copy(alpha = alpha * 0.55f), 1f to Color.Transparent,
+                    center = center, radius = ry), radius = ry, center = center)
             }
         }
-        spot(Color.Black, w / 2, h / 2, 0.5f, w * 0.55f)   // depth under the colour: bright desktops don't wash the words out
-        spot(a, w * (0.5f + 0.12f * kotlin.math.sin(t)), h * (0.5f + 0.15f * kotlin.math.cos(t * 2)), 0.8f, w * 0.4f)
-        spot(b, w * (0.32f + 0.1f * kotlin.math.cos(t + 1f)), h * (0.5f + 0.2f * kotlin.math.sin(t * 1.5f)), 0.6f, w * 0.28f)
-        spot(c, w * (0.68f + 0.1f * kotlin.math.sin(t + 2f)), h * (0.5f + 0.2f * kotlin.math.cos(t)), 0.6f, w * 0.28f)
-    }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) { content() }
-}
-
-/** Hue (0..360) and saturation (0..1) of [c]. */
-private fun hueSat(c: Color): Pair<Float, Float> {
-    val mx = maxOf(c.red, c.green, c.blue); val mn = minOf(c.red, c.green, c.blue); val d = mx - mn
-    if (d == 0f) return 0f to 0f
-    val h = when (mx) {
-        c.red -> 60f * (((c.green - c.blue) / d) % 6f)
-        c.green -> 60f * ((c.blue - c.red) / d + 2f)
-        else -> 60f * ((c.red - c.green) / d + 4f)
-    }
-    return ((h + 360f) % 360f) to (d / mx)
+        spot(w / 2, h * 0.55f, w * 0.6f, h * 0.7f, 0.5f)
+        spot(w * (0.5f + 0.1f * kotlin.math.sin(t)), h * (0.4f + 0.08f * kotlin.math.cos(t)), w * 0.36f, h * 0.42f, 0.3f)
+        spot(w * (0.5f + 0.12f * kotlin.math.cos(t * 0.7f + 1f)), h * (0.75f + 0.06f * kotlin.math.sin(t * 1.3f)), w * 0.5f, h * 0.35f, 0.4f)
+    }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) { content() }
 }
 
 /** The white popup: progress lines and what Jav did (icons), then the answer, typed out as it arrives. */
