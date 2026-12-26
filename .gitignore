@@ -5,3 +5,17 @@ local.properties
 *.p12
 *.conf
 javy.json
+
+# Logs and temp data (never committed)
+*.log
+hs_err_pid*.log
+replay_pid*.log
+*.part
+*.tmp
+*.temp
+*.swp
+*~
+tmp/
+temp/
+.cache/
+cache/
