@@ -415,6 +415,12 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 javy.saveBrain(cfg.copy(interruptSpeaking = on), restart = false)
             }
         }
+        Section("Suggestions") {
+            // Pills under an answer (owner): links to what was found, short replies to tap.
+            SwitchRow("Suggestion pills", null, cfg.suggestions) { on ->
+                javy.saveBrain(cfg.copy(suggestions = on), restart = false)
+            }
+        }
         Section("Free memory when idle") {
             // Speech recognition and the brain's model are freed after this long unused; the wake word keeps listening
             // and the next request loads them again (a few seconds). Owner's option, for RAM / battery.

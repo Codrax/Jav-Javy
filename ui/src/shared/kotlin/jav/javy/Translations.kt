@@ -135,6 +135,8 @@ internal val Romanian: Map<String, String> = mapOf(
     "Faster finals" to "Transcriere finală mai rapidă",
     "Quicker, a bit less accurate" to "Mai rapidă, puțin mai puțin precisă",
     "Interrupt while speaking" to "Întrerupe când vorbește",
+    "Suggestions" to "Sugestii",
+    "Suggestion pills" to "Butoane de sugestii",
     "Speak answers" to "Răspunde cu voce",
     "Save & reload" to "Salvează și reîncarcă",
     "Bottom" to "Jos",

@@ -248,6 +248,17 @@ class Javy(
         if (t.isNotEmpty()) brain.value?.input(t)
     }
 
+    /**
+     * A suggestion pill tapped (owner): a reply is sent as if typed; an "action" one (open a found file or folder) runs on
+     * its device through the brain. Links open in the UI (the browser).
+     */
+    fun useSuggestion(s: jav.brain.Suggestion) {
+        when (s.kind) {
+            "reply" -> send(s.text)
+            "action" -> scope.launch { runCatching { brain.value?.runSuggestion(s) } }
+        }
+    }
+
     fun close() { scope.coroutineContext[kotlinx.coroutines.Job]?.cancel() }
 }
 

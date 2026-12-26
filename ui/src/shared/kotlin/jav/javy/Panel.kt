@@ -175,7 +175,8 @@ fun JavyPanel(
             exit = fadeOut() + slideOutVertically()) {
             turn?.let { t ->
                 val brain by javy.brain.collectAsState()
-                AnswerCard(t, Modifier.padding(horizontal = 16.dp), radius = if (floating) 14.dp else 24.dp) { q -> brain?.config?.let { jav.brain.WebSearch.browserUrl(it, q) } }
+                AnswerCard(t, Modifier.padding(horizontal = 16.dp), radius = if (floating) 14.dp else 24.dp,
+                    searchUrl = { q -> brain?.config?.let { jav.brain.WebSearch.browserUrl(it, q) } }, onSuggestion = javy::useSuggestion)
             }
         }
     }
@@ -253,10 +254,14 @@ private fun ShadowBehind(content: @Composable () -> Unit) {
 
 /** The white popup: progress lines and what Jav did (icons), then the answer, typed out as it arrives. */
 @Composable
-fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, searchUrl: (String) -> String? = { null }) {
+fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, searchUrl: (String) -> String? = { null },
+               onSuggestion: (jav.brain.Suggestion) -> Unit = {}) {
     Surface(modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(if (radius < 20.dp) 8.dp else 18.dp, RoundedCornerShape(radius), ambientColor = Color.Black.copy(alpha = 0.3f)),
         shape = RoundedCornerShape(radius), color = Color.White) {
-        Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(18.dp).animateContentSize(SafeTween()),
+        // The pills stay at the bottom, outside the scrolling part (a long answer with pictures hid them on the phone).
+        val pills = turn.status == "done" && turn.suggestions.isNotEmpty()
+        Column(Modifier.animateContentSize(SafeTween())) {
+        Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = if (pills) 10.dp else 18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val steps = turn.steps
             val answerStep = if (turn.finished) steps.indexOfLast { it.say.isNotBlank() } else -1
@@ -284,6 +289,28 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, se
                     if (pics.isNotEmpty()) PictureRow(pics)
                 }
                 else -> ThinkingDots()
+            }
+        }
+        if (pills) SuggestionPills(turn.suggestions, onSuggestion, Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp))
+        }
+    }
+}
+
+/** Pills under a finished answer (owner): links (found files and folders, sites) with a link icon, then short replies. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SuggestionPills(items: List<jav.brain.Suggestion>, onTap: (jav.brain.Suggestion) -> Unit, modifier: Modifier = Modifier) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (s in items) {
+            val link = s.kind != "reply"
+            Row(Modifier.clip(RoundedCornerShape(50)).background(if (link) Color(0xFFEAF2FD) else Color(0xFFF0F1F5))
+                .clickable { if (s.kind == "link") s.url?.let { u -> runCatching { uri.openUri(u) } } else onTap(s) }
+                .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (link) { Icon(OpenInBrowser, null, tint = Color(0xFF2F80ED), modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)) }
+                Text(s.text, color = if (link) Color(0xFF1F5FBF) else Ink, fontSize = 14.sp, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
             }
         }
     }
