@@ -63,6 +63,8 @@ interface JavyPlatform {
     @Composable fun ExtraSettings() {}
     /** A file the owner picks (PC: a file dialog, phone: Android's picker), its text; null = cancelled / not here. */
     suspend fun pickTextFile(): String? = null
+    /** A save-as dialog for [text] (the Save as file pill, owner); false when cancelled or not possible. */
+    suspend fun saveTextFile(name: String, text: String): Boolean = false
     /** "Jav, open settings" (the brain's app.settings): the PC opens its settings window, the phone the Settings page. */
     fun openSettings() {}
     /** "Jav, close yourself" (the brain's app.quit): Javy shuts down after a moment (so the answer shows). */
@@ -270,6 +272,11 @@ class Javy(
         when (s.kind) {
             "reply" -> send(s.text)
             "action" -> scope.launch { runCatching { brain.value?.runSuggestion(s) } }
+            "save" -> scope.launch {
+                val text = (s.args?.get("text") as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@launch
+                val name = (s.args?.get("name") as? kotlinx.serialization.json.JsonPrimitive)?.content ?: "jav.txt"
+                runCatching { platform.saveTextFile(name, text) }
+            }
         }
     }
 

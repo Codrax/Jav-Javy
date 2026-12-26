@@ -321,6 +321,10 @@ internal val German: Map<String, String> = mapOf(
     "Imported {0}" to "Importiert: {0}",
     "In the overlay" to "Im Overlay",
     "From {0}" to "Von {0}",
+    "Copy" to "Kopieren",
+    "Copy all" to "Alles kopieren",
+    "Copied" to "Kopiert",
+    "Save as file" to "Als Datei speichern",
 )
 
 internal val Spanish: Map<String, String> = mapOf(
@@ -642,6 +646,10 @@ internal val Spanish: Map<String, String> = mapOf(
     "Imported {0}" to "Importado: {0}",
     "In the overlay" to "En la superposición",
     "From {0}" to "De {0}",
+    "Copy" to "Copiar",
+    "Copy all" to "Copiar todo",
+    "Copied" to "Copiado",
+    "Save as file" to "Guardar como archivo",
 )
 
 internal val French: Map<String, String> = mapOf(
@@ -963,6 +971,10 @@ internal val French: Map<String, String> = mapOf(
     "Imported {0}" to "Importé : {0}",
     "In the overlay" to "Dans la superposition",
     "From {0}" to "De {0}",
+    "Copy" to "Copier",
+    "Copy all" to "Tout copier",
+    "Copied" to "Copié",
+    "Save as file" to "Enregistrer dans un fichier",
 )
 
 internal val Italian: Map<String, String> = mapOf(
@@ -1284,6 +1296,10 @@ internal val Italian: Map<String, String> = mapOf(
     "Imported {0}" to "Importato: {0}",
     "In the overlay" to "Nella sovrapposizione",
     "From {0}" to "Da {0}",
+    "Copy" to "Copia",
+    "Copy all" to "Copia tutto",
+    "Copied" to "Copiato",
+    "Save as file" to "Salva come file",
 )
 
 internal val Portuguese: Map<String, String> = mapOf(
@@ -1605,4 +1621,8 @@ internal val Portuguese: Map<String, String> = mapOf(
     "Imported {0}" to "Importado: {0}",
     "In the overlay" to "Na sobreposição",
     "From {0}" to "De {0}",
+    "Copy" to "Copiar",
+    "Copy all" to "Copiar tudo",
+    "Copied" to "Copiado",
+    "Save as file" to "Salvar como arquivo",
 )

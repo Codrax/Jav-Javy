@@ -315,4 +315,8 @@ internal val Romanian: Map<String, String> = mapOf(
     "Imported {0}" to "Importat: {0}",
     "In the overlay" to "În suprapunere",
     "From {0}" to "De la {0}",
+    "Copy" to "Copiază",
+    "Copy all" to "Copiază tot",
+    "Copied" to "Copiat",
+    "Save as file" to "Salvează ca fișier",
 )

@@ -306,6 +306,17 @@ fun main(args: Array<String>) {
             }
             picked?.takeIf { it.isFile }?.readText()
         }
+        override suspend fun saveTextFile(name: String, text: String): Boolean = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            var target: File? = null
+            javax.swing.SwingUtilities.invokeAndWait {
+                val d = java.awt.FileDialog(null as java.awt.Frame?, "Save as", java.awt.FileDialog.SAVE)
+                d.directory = File(System.getProperty("user.home"), "Downloads").takeIf { it.isDirectory }?.path
+                d.file = name
+                d.isVisible = true
+                if (d.file != null) target = File(d.directory, d.file)
+            }
+            target?.let { runCatching { it.writeText(text) }.isSuccess } ?: false
+        }
         override fun quit() { Thread { Thread.sleep(2500); exitProcess(0) }.start() }
     }
     val javy = Javy(settings, platform, MutableStateFlow(va), MutableStateFlow(vpu), brainFlow, MutableStateFlow(dcm), MutableStateFlow(output))

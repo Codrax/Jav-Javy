@@ -140,7 +140,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   then handed a spring an earlier frame time → "AnimationVector cannot contain a NaN", the popup died.
 - Suggestion pills (owner): under a finished answer, the last thing in the card's scroll (outside it they got squashed on the phone): links
   with a link icon (site address, or a found file / folder opened on its device), then short replies that send themselves
-  as typed input (`Javy.useSuggestion`). Settings → Suggestions (the brain's `suggestions`, no restart).
+  as typed input (`Javy.useSuggestion`). Copy (copy icon, "Copied" after a tap) and Save as file (`JavyPlatform.saveTextFile`: PC
+  FileDialog SAVE in ~/Downloads, phone CreateDocument from the screen in front, overlay too) for generated values. Settings → Suggestions (the brain's `suggestions`, no restart).
 - Permissions (owner): Settings → Allowed on this device has a Disable / Ask / Enable select per capability, and per
   action when you open one (DCM levels). Ask: `ActionConfirm` (one popup at a time) → PC: its own always-on-top window;
   phone: a dialog in MainActivity / AssistActivity + a high-priority notification that opens Javy. Labels (owner):

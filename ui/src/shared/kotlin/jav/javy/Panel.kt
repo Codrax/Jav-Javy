@@ -318,15 +318,25 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, se
 @Composable
 private fun SuggestionPills(items: List<jav.brain.Suggestion>, onTap: (jav.brain.Suggestion) -> Unit, modifier: Modifier = Modifier) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    @Suppress("DEPRECATION") val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember(items) { mutableStateOf(false) }
     androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (s in items) {
             val link = s.kind != "reply"
+            // Copy / Save as file (owner): what a generator made; the label is the app's (translated).
+            val own = s.kind == "copy" || s.kind == "save"
             Row(Modifier.clip(RoundedCornerShape(50)).background(if (link) Color(0xFFEAF2FD) else Color(0xFFF0F1F5))
-                .clickable { if (s.kind == "link") s.url?.let { u -> runCatching { uri.openUri(u) } } else onTap(s) }
+                .clickable { when (s.kind) {
+                    "link" -> s.url?.let { u -> runCatching { uri.openUri(u) } }
+                    "copy" -> (s.args?.get("text") as? kotlinx.serialization.json.JsonPrimitive)?.content?.let {
+                        clip.setText(androidx.compose.ui.text.AnnotatedString(it)); copied = true }
+                    else -> onTap(s)
+                } }
                 .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (link) { Icon(OpenInBrowser, null, tint = Color(0xFF2F80ED), modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)) }
-                Text(s.text, color = if (link) Color(0xFF1F5FBF) else Ink, fontSize = 14.sp, maxLines = 1,
+                if (link) { Icon(when (s.kind) { "copy" -> CopyIcon; "save" -> SaveIcon; else -> OpenInBrowser }, null, tint = Color(0xFF2F80ED),
+                    modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)) }
+                Text(if (s.kind == "copy" && copied) tr("Copied") else if (own) tr(s.text) else s.text, color = if (link) Color(0xFF1F5FBF) else Ink, fontSize = 14.sp, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
             }
         }
@@ -374,6 +384,14 @@ private fun ActionChip(a: PlannedAction, outcome: ActionOutcome?, link: String? 
         if (link != null) { Spacer(Modifier.width(10.dp)); Icon(OpenInBrowser, tr("Open in the browser"), tint = Color(0xFF2F80ED), modifier = Modifier.size(16.dp)) }
     }
 }
+
+/** Material's "content copy" and "save" (only the core icons are bundled). */
+private val CopyIcon: ImageVector = ImageVector.Builder("ContentCopy", 24.dp, 24.dp, 24f, 24f).addPath(
+    androidx.compose.ui.graphics.vector.addPathNodes("M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"),
+    fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
+private val SaveIcon: ImageVector = ImageVector.Builder("Save", 24.dp, 24.dp, 24f, 24f).addPath(
+    androidx.compose.ui.graphics.vector.addPathNodes("M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"),
+    fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
 
 /** Material's "open in new" (only the core icons are bundled). */
 private val OpenInBrowser: ImageVector = ImageVector.Builder("OpenInNew", 24.dp, 24.dp, 24f, 24f).addPath(

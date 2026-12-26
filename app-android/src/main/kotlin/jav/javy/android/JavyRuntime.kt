@@ -125,6 +125,20 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
     }
 
     override suspend fun pickTextFile(): String? = (Visible.activity?.get() as? MainActivity)?.pickText()
+    // Android's save picker, from whichever Javy screen is in front (the overlay too).
+    override suspend fun saveTextFile(name: String, text: String): Boolean {
+        val a = Visible.activity?.get() as? androidx.activity.ComponentActivity ?: return false
+        val d = kotlinx.coroutines.CompletableDeferred<android.net.Uri?>()
+        val launcher = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            a.activityResultRegistry.register("jav-save-${System.nanoTime()}",
+                androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")) { d.complete(it) }
+                .also { it.launch(name) }
+        }
+        val uri = try { d.await() } finally { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { launcher.unregister() } } ?: return false
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { a.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null }.getOrDefault(false)
+        }
+    }
 
     override fun openSettings() {
         ctx.startActivity(android.content.Intent(ctx, MainActivity::class.java).putExtra(EXTRA_PAGE, "settings")
