@@ -178,7 +178,7 @@ fun JavyPanel(
     }
     val hintText = if (armed) "Tap again to stop" else when (phase) {
             Phase.OFF -> quietLeft(javy)?.let { "Quiet for $it · tap to talk" } ?: "Not listening · tap to talk"
-            Phase.IDLE -> if (turn == null) "Say \"Jav\" or tap to talk" else null
+            Phase.IDLE -> if (turn == null) "Say my name or tap to talk" else null
             Phase.LISTENING -> if (said == null) "Listening…" else null
             Phase.THINKING -> null
         }

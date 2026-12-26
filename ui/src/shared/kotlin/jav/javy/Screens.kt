@@ -398,7 +398,6 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
         Section("Interrupt") {
             // Talking while Jav thinks, acts or speaks (owner): only after the wake word by default.
             Choice(listOf("anytime" to "Anytime", "keyword" to "On keyword", "never" to "Never"), cfg.interrupt) { v ->
-                b.config = b.config.copy(interrupt = v)
                 javy.saveBrain(cfg.copy(interrupt = v), restart = false)
             }
         }
@@ -426,6 +425,12 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             SaveButton(engine != cfg.searchEngine || url != cfg.searchUrl) {
                 javy.saveBrain(cfg.copy(searchEngine = engine, searchUrl = url.trim()), restart = false)
             }
+        }
+        Section("Location") {
+            // Where "what's the weather?" means, when no place is named (weather.get).
+            var place by remember(cfg) { mutableStateOf(cfg.location) }
+            OutlinedTextField(place, { place = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("City, for the weather") })
+            SaveButton(place.trim() != cfg.location) { javy.saveBrain(cfg.copy(location = place.trim()), restart = false) }
         }
         Section("Proxy", trailing = {
             if (restarting || reconnecting) androidx.compose.material3.CircularProgressIndicator(Modifier.size(14.dp), color = Color.White.copy(alpha = 0.8f), strokeWidth = 2.dp)
