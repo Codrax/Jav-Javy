@@ -70,9 +70,9 @@ import java.net.URI
 /** Javy's background (the phone's status and navigation bars use it too). */
 val JavyBackground = Color(0xFF0B0B10)
 private val Bg = JavyBackground
-private val CardBg = Color(0xFF17171F)
+internal val CardBg = Color(0xFF17171F)
 
-enum class Page { HOME, SETTINGS, CUSTOMIZE }
+enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS }
 
 /** The dark theme every Javy screen uses. */
 @Composable
@@ -94,8 +94,9 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
     JavyTheme {
         Box(modifier.fillMaxSize().background(Bg)) {
             when (current) {
-                Page.HOME -> if (settingsOnly) SettingsScreen(javy, null) { go(Page.CUSTOMIZE) } else Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) })
-                Page.SETTINGS -> if (settingsOnly) SettingsScreen(javy, null) { go(Page.CUSTOMIZE) } else SettingsScreen(javy, { go(Page.HOME) })
+                Page.HOME -> if (settingsOnly) SettingsScreen(javy, null, { go(Page.MODELS) }) { go(Page.CUSTOMIZE) } else Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) })
+                Page.SETTINGS -> if (settingsOnly) SettingsScreen(javy, null, { go(Page.MODELS) }) { go(Page.CUSTOMIZE) } else SettingsScreen(javy, { go(Page.HOME) }, { go(Page.MODELS) })
+                Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
                 Page.CUSTOMIZE -> CustomizeScreen(javy) { go(if (settingsOnly) Page.SETTINGS else Page.HOME) }
             }
         }
@@ -209,7 +210,7 @@ fun ListeningPill(javy: Javy) {
 // ---------------------------------------------------------------------------------------------------- Settings
 
 @Composable
-private fun Screen(title: String, onBack: (() -> Unit)?, content: @Composable () -> Unit) {
+internal fun Screen(title: String, onBack: (() -> Unit)?, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(8.dp).then(if (onBack == null) Modifier.padding(start = 12.dp, top = 8.dp) else Modifier),
             verticalAlignment = Alignment.CenterVertically) {
@@ -258,7 +259,7 @@ private fun Choice(options: List<Pair<String, String>>, selected: String, onSele
 }
 
 @Composable
-private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onCustomize: (() -> Unit)? = null) = Screen("Settings", onBack) {
+private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Unit = {}, onCustomize: (() -> Unit)? = null) = Screen("Settings", onBack) {
     val s by javy.settings.collectAsState()
     val vaEngine by javy.va.collectAsState()
     val vpuEngine by javy.vpu.collectAsState()
@@ -340,17 +341,20 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onCustomize: (() -
         val cfg = remember(tick, b) { b.config }
         Section("Brain") {
             var processor by remember(cfg) { mutableStateOf(cfg.model.processor) }
-            var model by remember(cfg) { mutableStateOf(cfg.model.path) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (javy.platform.models != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onModels() }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Processor", color = Color.White, fontSize = 16.sp)
-                    Text("Model: ${b.llm.name}", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+                    Text("Models", color = Color.White, fontSize = 16.sp)
+                    Text(b.llm.name, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
                 }
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Processor", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 Dropdown(javy.platform.processors, processor) { processor = it }
             }
-            OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), label = { Text("Model file") }, singleLine = true)
-            SaveButton(processor != cfg.model.processor || model != cfg.model.path, "Save and reload") {
-                javy.saveBrain(cfg.copy(model = cfg.model.copy(processor = processor, path = model.trim())), restart = true)
+            SaveButton(processor != cfg.model.processor, "Save and reload") {
+                javy.saveBrain(cfg.copy(model = cfg.model.copy(processor = processor)), restart = true)
             }
         }
         Section("Proxy") {

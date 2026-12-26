@@ -222,6 +222,7 @@ fun main(args: Array<String>) {
     val platform = object : JavyPlatform {
         override val kind = "desktop"
         override val processors = listOf("auto", "gpu", "cpu")
+        override val models = jav.brain.ModelStore(brainModels, "desktop")
         override val brainLinked = linked
         override fun saveSettings(s: JavySettings) = save(settingsFile, JavySettings.serializer(), s)
         override fun saveVa(c: VaConfig) = save(vaFile, VaConfig.serializer(), c)

@@ -82,6 +82,10 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
 
     override fun saveVa(c: VaConfig) = VaHolder.saveConfig(ctx, c)
     override fun saveVpu(c: VpuConfig) = VpuHolder.saveConfig(ctx, c)
+    override val models by lazy {
+        val npu = java.io.File(ctx.applicationInfo.nativeLibraryDir, "libggml-htp-v73.so").isFile
+        jav.brain.ModelStore(jav.brain.android.BrainHolder.modelDir(ctx), if (npu) "android-npu" else "android")
+    }
     override val vpuProcessors by lazy { VpuHolder.processors(ctx) }
     override fun restartVpu() { Thread { VpuHolder.restart(ctx) }.start() }
 

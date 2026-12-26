@@ -1,0 +1,146 @@
+package jav.javy
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.materialIcon
+import androidx.compose.material.icons.materialPath
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import jav.brain.ModelDownload
+import jav.brain.ModelEntry
+import jav.brain.ModelRow
+import jav.brain.ModelStore
+
+/** Material's "download" (only the core icons are bundled). */
+private val DownloadIcon = materialIcon("Download") {
+    materialPath {
+        moveTo(5f, 20f); horizontalLineToRelative(14f); verticalLineToRelative(-2f); horizontalLineTo(5f); close()
+        moveTo(19f, 9f); horizontalLineToRelative(-4f); verticalLineTo(3f); horizontalLineTo(9f); verticalLineToRelative(6f)
+        horizontalLineTo(5f); lineToRelative(7f, 7f); close()
+    }
+}
+
+private fun gb(bytes: Long) = if (bytes <= 0) "" else "%.1f GB".format(bytes / 1e9)
+
+/**
+ * The brain's models (owner): the recommended one for this device on top, then alternatives, then models downloaded
+ * from a URL ("Custom"). Download / delete icons on the right; tapping an installed one makes it the active model.
+ */
+@Composable
+internal fun ModelsScreen(javy: Javy, store: ModelStore, onBack: () -> Unit) = Screen("Models", onBack) {
+    val brain by javy.brain.collectAsState()
+    val tick by javy.configTick.collectAsState()
+    val storeTick by store.tick.collectAsState()
+    val downloads by store.downloads.collectAsState()
+    // The file actually loaded (the phone swaps the generic default for its NPU file), else the configured one.
+    val loaded = brain?.llm?.name?.substringAfterLast(' ')
+    val active = remember(tick, brain, loaded) {
+        store.rows().firstOrNull { loaded != null && it.entry.file.substringAfterLast('/') == loaded }?.entry?.file ?: brain?.config?.model?.path
+    }
+    // Recomputed when the folder changes or a download finishes.
+    val rows = remember(storeTick, downloads.keys) { store.rows() }
+    var deleting by remember { mutableStateOf<ModelEntry?>(null) }
+
+    fun select(e: ModelEntry) {
+        val b = brain ?: return
+        if (b.config.model.path == e.file) return
+        javy.saveBrain(b.config.copy(model = b.config.model.copy(path = e.file, kind = "local")), restart = true)
+    }
+
+    @Composable
+    fun list(items: List<ModelRow>) = items.forEach { r ->
+        ModelItem(r, r.entry.file == active, downloads[r.entry.id],
+            onSelect = { select(r.entry) }, onDownload = { store.download(r.entry) },
+            onCancel = { store.cancel(r.entry) }, onDelete = { deleting = r.entry })
+    }
+
+    val built = rows.filter { !it.entry.custom }
+    Section("Recommended") { list(built.take(1)) }
+    if (built.size > 1) Section("Alternatives") { list(built.drop(1)) }
+    val custom = rows.filter { it.entry.custom }
+    Section("Custom") {
+        list(custom)
+        var adding by remember { mutableStateOf(false) }
+        var url by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
+        if (!adding) TextButton({ adding = true }) { Text("Download from URL", fontSize = 13.sp) }
+        else {
+            OutlinedTextField(url, { url = it; error = null }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text("GGUF file URL") }, isError = error != null, supportingText = error?.let { { Text(it) } })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton({ adding = false; url = ""; error = null }) { Text("Cancel") }
+                TextButton({
+                    runCatching { store.addCustom(url) }.onSuccess { adding = false; url = "" }.onFailure { error = it.message }
+                }, enabled = url.isNotBlank()) { Text("Download") }
+            }
+        }
+    }
+
+    deleting?.let { e ->
+        AlertDialog(onDismissRequest = { deleting = null },
+            title = { Text("Delete ${e.name}?") },
+            text = { Text(if (e.file == active) "This is the model in use: Jav can't think until you pick another one." else "Frees ${gb(store.file(e).length()).ifBlank { "its space" }}.") },
+            confirmButton = { TextButton({ store.delete(e); deleting = null }) { Text("Delete") } },
+            dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } })
+    }
+}
+
+@Composable
+private fun ModelItem(r: ModelRow, active: Boolean, dl: ModelDownload?, onSelect: () -> Unit, onDownload: () -> Unit,
+                      onCancel: () -> Unit, onDelete: () -> Unit) {
+    val e = r.entry
+    val running = dl != null && dl.error == null
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        .background(if (active) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+        .then(if (r.installed && !running) Modifier.clickable(onClick = onSelect) else Modifier)
+        .padding(start = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Check, null, tint = if (active) Color(0xFF8E7CF0) else Color.Transparent, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(e.name, color = if (r.installed || running) Color.White else Color.White.copy(alpha = 0.75f), fontSize = 15.sp)
+            val sub = when {
+                running -> "Downloading · ${gb(dl!!.done)} of ${gb(dl.total)}"
+                dl?.error != null -> "Failed: ${dl.error}"
+                else -> listOf(e.note, gb(e.size)).filter { it.isNotBlank() }.joinToString(" · ")
+            }
+            if (sub.isNotBlank()) Text(sub, color = if (dl?.error != null) Color(0xFFFF8A80) else Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
+            if (running) LinearProgressIndicator(progress = { dl!!.fraction }, Modifier.fillMaxWidth().padding(top = 4.dp),
+                color = Color(0xFF8E7CF0), trackColor = Color.White.copy(alpha = 0.1f))
+        }
+        when {
+            running -> IconButton(onCancel) { Icon(Icons.Filled.Close, "Cancel", tint = Color.White.copy(alpha = 0.7f)) }
+            r.installed -> IconButton(onDelete) { Icon(Icons.Filled.Delete, "Delete", tint = Color.White.copy(alpha = 0.6f)) }
+            else -> IconButton(onDownload) { Icon(DownloadIcon, "Download", tint = Color.White.copy(alpha = 0.85f)) }
+        }
+    }
+}

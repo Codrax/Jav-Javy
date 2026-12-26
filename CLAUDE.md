@@ -92,3 +92,7 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - One Javy on the PC, for real: SingleInstance takes a lock file first thing (before the models load). Two Javys
   started in the same second both ran (owner's `:app-desktop:run` + a restart), two voice activations fed one VPU,
   every request was handled twice and the owner's brother got called four times.
+- Models page (owner): Settings → Brain → Models. Recommended for the device on top, then alternatives, then Custom
+  (developer "Download from URL"). Download / delete icons, progress, tap an installed one to use it (brain reloads).
+  The checkmark follows the file actually loaded. `JavyPlatform.models` (jav.brain.ModelStore): PC = Jav-Brain/models,
+  phone = the brain's model folder, NPU catalog when libggml-htp-v73.so is in the APK.

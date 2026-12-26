@@ -43,6 +43,8 @@ interface JavyPlatform {
     fun restartVpu() {}
     /** Persists the brain's config. [restart]: the model or the proxy changed, so the brain is reloaded. */
     fun saveBrain(c: BrainConfig, restart: Boolean)
+    /** The brain's model folder (Models page: download, delete, pick). Null = no local models here. */
+    val models: jav.brain.ModelStore? get() = null
     /** Plays one of [Chime.sounds]. */
     fun playChime(id: String)
     /** Is this Jav linked to the proxy as a device ("ai")? Null = no proxy. */
