@@ -8,7 +8,7 @@ together, on Android and on the PC. The modules live in their own repos next to 
 - **PC:** a tray icon, a dashboard window, and a see-through blob at the top right whenever Jav listens or answers.
 
 ```bash
-./gradlew :app-desktop:runJavy
+./gradlew :app-desktop:run
 ./gradlew :app-android:installDebug :app-android:pushModel
 ```
 See CLAUDE.md for how it's put together.

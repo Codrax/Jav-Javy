@@ -37,9 +37,14 @@ interface JavyPlatform {
     fun saveSettings(s: JavySettings)
     fun saveVa(c: VaConfig)
     fun saveVpu(c: VpuConfig)
+    /** Where speech recognition may run ("auto", "npu", "cpu"); empty = no choice (the PC). */
+    val vpuProcessors: List<String> get() = emptyList()
+    /** Reloads speech recognition with its saved config (the processor changed). */
+    fun restartVpu() {}
     /** Persists the brain's config. [restart]: the model or the proxy changed, so the brain is reloaded. */
     fun saveBrain(c: BrainConfig, restart: Boolean)
-    fun playChime()
+    /** Plays one of [Chime.sounds]. */
+    fun playChime(id: String)
     /** Is this Jav linked to the proxy as a device ("ai")? Null = no proxy. */
     val brainLinked: StateFlow<Boolean?>
     /** Platform rows at the end of Settings (phone: default assistant, Shizuku). */
@@ -86,11 +91,18 @@ class Javy(
     val level: StateFlow<Float> = vaSnapshot.map { ((it.levelDb + 60f) / 50f).coerceIn(0f, 1f) }
         .stateIn(scope, SharingStarted.Eagerly, 0f)
 
-    val phase: StateFlow<Phase> = combine(vaSnapshot, brainState, settings) { s, b, set ->
+    private val _quietUntil = MutableStateFlow(0L)
+    /** "Be quiet for 2 minutes": listening is paused until then (epoch ms), 0 = not paused. The setting stays on. */
+    val quietUntil: StateFlow<Long> = _quietUntil.asStateFlow()
+    private var quietJob: kotlinx.coroutines.Job? = null
+    /** Listening by wake word right now: the setting is on and not paused. */
+    private val listensNow get() = settings.value.listening && _quietUntil.value == 0L
+
+    val phase: StateFlow<Phase> = combine(vaSnapshot, brainState, settings, _quietUntil) { s, b, set, quiet ->
         when {
             b == "thinking" || b == "acting" || b == "waiting" -> Phase.THINKING
             s.state != VaState.LISTENING -> Phase.LISTENING
-            !set.listening || !s.running -> Phase.OFF
+            !set.listening || quiet > 0 || !s.running -> Phase.OFF
             else -> Phase.IDLE
         }
     }.stateIn(scope, SharingStarted.Eagerly, Phase.IDLE)
@@ -108,14 +120,24 @@ class Javy(
             var seen = -1
             vaSnapshot.collect { s ->
                 if (seen >= 0 && s.wakeCount > seen) { _wokeAt.value = System.currentTimeMillis(); runCatching { platform.onWake() } }
-                if (seen >= 0 && s.wakeCount > seen && settings.value.chime) runCatching { platform.playChime() }
+                if (seen >= 0 && s.wakeCount > seen && settings.value.chime) runCatching { platform.playChime(settings.value.wakeSound) }
                 seen = s.wakeCount
             }
         }
         // The brain can open this app's settings ("Jav, open your settings").
-        scope.launch { brain.collect { it?.appActions = mapOf("app.settings" to { platform.openSettings() }, "app.quit" to { platform.quit() }) } }
+        scope.launch { brain.collect { it?.appActions = mapOf(
+            "app.settings" to { _ -> platform.openSettings() },
+            "app.quit" to { _ -> platform.quit() },
+            // "Mute yourself" (owner): listening off, the same as the pill / tray / tile; no timer.
+            "app.mute" to { _ -> setListening(false) },
+            // "Be quiet for 5 minutes" (owner): no wake word for that long. 1..240 minutes, 2 if not said.
+            "app.quiet" to { args ->
+                val min = args["minutes"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull() } ?: 2.0
+                quietFor((min.coerceIn(0.25, 240.0) * 60_000).toLong())
+            },
+        ) } }
         // "Listening" off: stop the engine as soon as it exists (the mic is released).
-        scope.launch { va.collect { e -> if (e != null && !settings.value.listening) e.stop() } }
+        scope.launch { va.collect { e -> if (e != null && !listensNow) e.stop() } }
         // A one-off session ended: back to not listening.
         scope.launch {
             var sawSession = false
@@ -124,7 +146,7 @@ class Javy(
                 if (s.state != VaState.LISTENING) sawSession = true
                 else if (sawSession) {
                     listenOnce = false; sawSession = false
-                    if (!settings.value.listening) va.value?.stop()
+                    if (!listensNow) va.value?.stop()
                 }
             }
         }
@@ -151,7 +173,28 @@ class Javy(
         _configTick.update { it + 1 }
     }
 
+    /** Stops listening for [ms], then listens again (if the setting is still on). */
+    fun quietFor(ms: Long) {
+        quietJob?.cancel()
+        _quietUntil.value = System.currentTimeMillis() + ms
+        listenOnce = false
+        scope.launch { va.value?.stop() }
+        quietJob = scope.launch { kotlinx.coroutines.delay(ms); endQuiet() }
+    }
+
+    /** Ends a quiet pause early (or on time). */
+    fun endQuiet() {
+        quietJob?.cancel(); quietJob = null
+        if (_quietUntil.value == 0L) return
+        _quietUntil.value = 0L
+        if (settings.value.listening) va.value?.let { e -> scope.launch { if (!e.isRunning) e.start() } }
+    }
+
+    /** The tray / tile / notification switch: ends a quiet pause, else flips listening. */
+    fun toggleListening() { if (_quietUntil.value != 0L) endQuiet() else setListening(!settings.value.listening) }
+
     fun setListening(on: Boolean) {
+        if (_quietUntil.value != 0L) { quietJob?.cancel(); quietJob = null; _quietUntil.value = 0L }
         updateSettings { it.copy(listening = on) }
         val e = va.value ?: return
         if (on) e.start() else scope.launch { e.stop() }

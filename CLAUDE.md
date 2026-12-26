@@ -32,7 +32,7 @@ app-desktop/   One process with all four modules, no main window (owner's call).
                answer, a type box) at the top right is Jav on the PC: an override-redirect surface (AWT POPUP type on
                X11/XWayland), so no frame, no taskbar / Alt+Tab entry, never focused by itself, exactly as tall as its
                content. Settings window (Settings with Customize one tap away) only on --settings, tray → Settings, or
-               "Jav, open your settings" (the brain's app.settings). Tray: left click = listening on/off; menu = Settings,
+               "Jav, open your settings" (the brain's app.settings). Tray: click = talk, double click = listening on/off (TrayClicks); menu = Talk, Settings,
                About, Quit. Icon: a green-pink blob, dark with a red slash when not listening (drawn in code: blobImage).
                The tray is a native StatusNotifierItem + dbusmenu over D-Bus (SniTray.kt, dbus-java): AWT's XEmbed tray
                only reaches KDE through xembedsniproxy (white background, menu never opens). AWT tray on Windows.
@@ -42,7 +42,7 @@ app-desktop/   One process with all four modules, no main window (owner's call).
 
 ## Commands
 ```bash
-./gradlew :app-desktop:runJavy                    # PC (builds Whisper + llama.cpp in their repos first)
+./gradlew :app-desktop:run                         # PC (builds Whisper + llama.cpp in their repos first)
 java -Djava.library.path=../Jav-VPU/app-desktop/build/native:../Jav-Brain/app-desktop/build/native \
      -cp "$(./gradlew -q :app-desktop:printClasspath | tail -1)" jav.javy.desktop.MainKt --render-png /tmp/j.png --say "Jav, hi"
 ./gradlew :app-android:assembleDebug              # ~250 MB (Whisper model 148 MB, ONNX runtime 36 MB)
@@ -78,3 +78,12 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Launcher icon: the same blob, generated: `app-desktop --icons app-android/src/main/res` (adaptive + monochrome).
 - Default assistant: Android's role prompt where allowed, else its "Digital assistant app" settings. The session
   opens AssistActivity and hides itself.
+- Wake sounds (owner: too loud, more muffled; a picker): Crystal (the first one), Bells (default), Kalimba, Bloom,
+  Drop. Synthesized in Chime.kt, low-passed, peaks −22 to −26 dBFS.
+- "Be quiet for N minutes" (brain action app.quiet {minutes}): listening paused (`Javy.quietUntil`, the setting stays
+  on), a countdown on the listening pill, the overlay hint, the phone notification (chronometer) and the tray tooltip;
+  the pill / tile / tray / notification end it early. "Mute" (app.mute): listening off, no timer (owner).
+- Tray clicks (TrayClicks): one click = talk (wake), double click = listening on/off; menu starts with Talk.
+- Phone status bar and navigation bar use the app background (JavyBackground). Choice rows scroll sideways.
+- Settings texts: short, no hand-holding (owner).
+- Speech recognition has its own processor dropdown on the phone (auto / npu / cpu), apart from the brain's.

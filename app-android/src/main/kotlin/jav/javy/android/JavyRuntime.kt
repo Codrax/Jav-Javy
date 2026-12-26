@@ -82,6 +82,8 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
 
     override fun saveVa(c: VaConfig) = VaHolder.saveConfig(ctx, c)
     override fun saveVpu(c: VpuConfig) = VpuHolder.saveConfig(ctx, c)
+    override val vpuProcessors by lazy { VpuHolder.processors(ctx) }
+    override fun restartVpu() { Thread { VpuHolder.restart(ctx) }.start() }
 
     override fun saveBrain(c: BrainConfig, restart: Boolean) {
         BrainHolder.saveConfig(ctx, c)
@@ -111,10 +113,10 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
         }.start()
     }
 
-    override fun playChime() {
+    override fun playChime(id: String) {
         Thread {
             runCatching {
-                val pcm = Chime.pcm
+                val pcm = Chime.pcm(id)
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())

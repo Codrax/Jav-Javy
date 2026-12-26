@@ -84,6 +84,21 @@ interface DbusMenu : DBusInterface {
 /** One menu entry; null in the list = a separator. */
 class TrayItem(val label: String, val onClick: () -> Unit)
 
+/**
+ * Tells single from double clicks: tray hosts only report clicks (SNI Activate, AWT action). A second click within
+ * [windowMs] is a double click; a lone one runs [onSingle] once the window has passed.
+ */
+class TrayClicks(private val onSingle: () -> Unit, private val onDouble: () -> Unit, private val windowMs: Long = 350) {
+    private val timer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "tray-clicks").apply { isDaemon = true } }
+    private var pending: java.util.concurrent.ScheduledFuture<*>? = null
+
+    @Synchronized fun click() {
+        val p = pending
+        if (p != null && p.cancel(false)) { pending = null; onDouble(); return }
+        pending = timer.schedule({ synchronized(this) { pending = null }; onSingle() }, windowMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
+}
+
 class SniTray private constructor(
     private val conn: DBusConnection,
     private val menuItems: List<TrayItem?>,

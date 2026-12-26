@@ -43,15 +43,11 @@ compose.desktop {
     }
 }
 
-tasks.register<JavaExec>("runJavy") {
-    group = "application"
-    description = "Run Javy (all modules in one process)"
-    dependsOn("jar", buildNative)
-    mainClass.set("jav.javy.desktop.MainKt")
-    classpath = sourceSets["main"].runtimeClasspath
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
-    jvmArgs("-Djava.library.path=${nativeDirs.joinToString(File.pathSeparator)}", "-Xmx3g")
-    workingDir = rootProject.projectDir
+// ./gradlew :app-desktop:run: Compose's run task (the application block above), with the native halves built first,
+// run from the repo root (models and the modules are found relative to it).
+tasks.matching { it.name == "run" }.configureEach {
+    dependsOn(buildNative)
+    (this as JavaExec).workingDir = rootProject.projectDir
 }
 
 tasks.register("printClasspath") {

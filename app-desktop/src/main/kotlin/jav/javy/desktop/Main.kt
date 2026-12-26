@@ -82,6 +82,7 @@ import jav.vpu.VpuConfig
 import jav.vpu.VpuEngine
 import jav.vpu.VpuJson
 import jav.vpu.VpuServer
+import jav.vpu.upgraded
 import jav.vpu.WhisperSpeechToText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -157,9 +158,10 @@ fun main(args: Array<String>) {
 
     // ---- VPU: speech to text
     val vpuFile = File(conf, "vpu.json")
-    var vpuCfg = load(vpuFile, VpuConfig.serializer(), VpuJson, File(root, "Jav-VPU/vpu-config.json")) ?: VpuConfig()
+    var vpuCfg = load(vpuFile, VpuConfig.serializer(), VpuJson, File(root, "Jav-VPU/vpu-config.json"))?.upgraded() ?: VpuConfig()
     if (vpuCfg.deviceId.isBlank()) vpuCfg = vpuCfg.copy(deviceId = host)
     val whisper = File(vpuCfg.model).let { if (it.isAbsolute) it else File(root, "Jav-VPU/models/${vpuCfg.model}") }
+        .let { f -> if (!f.isFile && vpuCfg.model == jav.vpu.DEFAULT_MODEL) File(root, "Jav-VPU/models/${jav.vpu.OLD_DEFAULT_MODEL}").takeIf { it.isFile } ?: f else f }
     val sttLog = mutableListOf<String>()
     val stt = if (whisper.isFile) WhisperSpeechToText.open(whisper.absolutePath) { sttLog += it } else MissingSpeechToText("model not found: $whisper")
     val vpu = VpuEngine(vpuCfg, stt, (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 8), System::currentTimeMillis)
@@ -233,7 +235,7 @@ fun main(args: Array<String>) {
                 run = startBrain(c); runFlow.value = run; brainFlow.value = run.brain
             }
         }
-        override fun playChime() = playPcm(Chime.pcm, Chime.RATE)
+        override fun playChime(id: String) = playPcm(Chime.pcm(id), Chime.RATE)
         override fun openSettings() { settingsOpen.value = true; settingsAsked.value++ }
         override fun quit() { Thread { Thread.sleep(2500); exitProcess(0) }.start() }
     }
@@ -287,12 +289,19 @@ fun main(args: Array<String>) {
     }
 
     // The tray: native StatusNotifierItem where there's a host for it (KDE, …), else AWT's (Windows).
-    fun tip(on: Boolean) = "Javy · " + if (on) "listening" else "not listening"
-    val trayItems = listOf(TrayItem("Settings") { platform.openSettings() }, TrayItem("About") { aboutOpen.value = true }, null,
+    fun tip(on: Boolean, quietUntil: Long = 0L) = "Javy · " + when {
+        quietUntil > 0 -> "quiet until " + java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(quietUntil), java.time.ZoneId.systemDefault()).withNano(0)
+        on -> "listening"
+        else -> "not listening"
+    }
+    val trayItems = listOf(TrayItem("Talk") { javy.wake() }, null, TrayItem("Settings") { platform.openSettings() }, TrayItem("About") { aboutOpen.value = true }, null,
         TrayItem("Quit") { exitProcess(0) })
-    val toggle = { javy.setListening(!javy.settings.value.listening) }
-    val sni = if (isWindows) null else SniTray.start(javy.settings.value.listening, tip(javy.settings.value.listening), trayItems, toggle)
-    sni?.let { t -> scope.launch { javy.settings.collect { t.update(it.listening, tip(it.listening)) } } }
+    val toggle = { javy.toggleListening() }
+    // Tray clicks (owner): one click = talk (like the wake word), double click = listening on / off.
+    val clicks = TrayClicks(onSingle = { javy.wake() }, onDouble = toggle)
+    val sni = if (isWindows) null else SniTray.start(javy.settings.value.listening, tip(javy.settings.value.listening), trayItems, clicks::click)
+    sni?.let { t -> scope.launch { kotlinx.coroutines.flow.combine(javy.settings, javy.quietUntil) { s, q -> s.listening to q }
+        .collect { (on, q) -> t.update(on && q == 0L, tip(on, q)) } } }
 
     application {
         val showSettings by settingsOpen.collectAsState()
@@ -300,11 +309,11 @@ fun main(args: Array<String>) {
         val about by aboutOpen.collectAsState()
         val s by javy.settings.collectAsState()
 
-        // Left click: listening on/off (the icon is a dark slashed blob when off). Right click: the menu.
+        // Click: talk; double click: listening on/off (the icon is a dark slashed blob when off). Right click: the menu.
         if (sni == null) Tray(
             icon = remember(s.listening) { blobIcon(s.listening) },
             tooltip = tip(s.listening),
-            onAction = toggle,
+            onAction = clicks::click,
             menu = { trayItems.forEach { if (it == null) Separator() else Item(it.label, onClick = it.onClick) } },
         )
 

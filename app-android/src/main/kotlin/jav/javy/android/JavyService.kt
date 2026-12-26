@@ -47,11 +47,12 @@ class JavyService : Service() {
         DcmHolder.startLinked(this)
         val javy = JavyRuntime.get(this)
         scope.launch { javy.settings.collect { refresh(this@JavyService) } }
+        scope.launch { javy.quietUntil.collect { refresh(this@JavyService) } }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_TOGGLE -> JavyRuntime.get(this).let { it.setListening(!it.settings.value.listening) }
+            ACTION_TOGGLE -> JavyRuntime.get(this).toggleListening()
             ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
         }
         return START_STICKY
@@ -103,16 +104,20 @@ class JavyService : Service() {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(CHANNEL) == null)
                 nm.createNotificationChannel(NotificationChannel(CHANNEL, "Jav", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
-            val listening = JavyRuntime.get(ctx).settings.value.listening
+            val quiet = JavyRuntime.get(ctx).quietUntil.value
+            val listening = JavyRuntime.get(ctx).settings.value.listening && quiet == 0L
             val last = DcmHolder.engine(ctx).actions.value.firstOrNull()
             val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             val toggle = PendingIntent.getService(ctx, 1, Intent(ctx, JavyService::class.java).setAction(ACTION_TOGGLE), PendingIntent.FLAG_IMMUTABLE)
-            return NotificationCompat.Builder(ctx, CHANNEL)
+            val b = NotificationCompat.Builder(ctx, CHANNEL)
+            // "Be quiet for 2 minutes": a countdown in the notification.
+            if (quiet > 0) b.setWhen(quiet).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+            return b
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle(if (listening) "Jav is listening" else "Jav isn't listening")
+                .setContentTitle(if (quiet > 0) "Jav is quiet for a while" else if (listening) "Jav is listening" else "Jav isn't listening")
                 .setContentText(last?.let { "Last done here: ${it.action}" + if (it.ok) "" else " (failed)" } ?: "Say \"Jav\" or open the app")
                 .setOngoing(true).setSilent(true).setContentIntent(open)
-                .addAction(0, if (listening) "Stop listening" else "Listen", toggle)
+                .addAction(0, if (quiet > 0) "Listen now" else if (listening) "Stop listening" else "Listen", toggle)
                 .build()
         }
     }

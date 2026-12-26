@@ -37,6 +37,8 @@ android {
             "META-INF/LICENSE.md", "META-INF/LICENSE-notice.md", "META-INF/NOTICE.md", "META-INF/versions/9/OSGI-INF/MANIFEST.MF")
         // The NPU loader (FastRPC) opens libggml-htp-v73.so by path: native libraries must be extracted on install.
         jniLibs.useLegacyPackaging = true
+        // The brain and the VPU both build the NPU library from the same ggml (the brain's llama.cpp): ship one.
+        jniLibs.pickFirsts += "**/libggml-htp-v73.so"
     }
 }
 

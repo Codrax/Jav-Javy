@@ -12,8 +12,9 @@ class ListenTileService : TileService() {
 
     override fun onClick() {
         val javy = JavyRuntime.get(this)
-        val on = !javy.settings.value.listening
-        javy.setListening(on)
+        val quiet = javy.quietUntil.value != 0L
+        val on = quiet || !javy.settings.value.listening
+        javy.toggleListening()
         update()
         // Nothing running yet (the app was closed): open it, which starts Jav.
         if (on && !JavyService.running) {

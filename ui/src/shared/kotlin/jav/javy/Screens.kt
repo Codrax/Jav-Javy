@@ -3,6 +3,7 @@ package jav.javy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,7 +67,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.URI
 
-private val Bg = Color(0xFF0B0B10)
+/** Javy's background (the phone's status and navigation bars use it too). */
+val JavyBackground = Color(0xFF0B0B10)
+private val Bg = JavyBackground
 private val CardBg = Color(0xFF17171F)
 
 enum class Page { HOME, SETTINGS, CUSTOMIZE }
@@ -175,16 +178,31 @@ private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomi
     }
 }
 
+/** Time left of a "be quiet" pause as m:ss, ticking every second; null when not paused. */
+@Composable
+fun quietLeft(javy: Javy): String? {
+    val until by javy.quietUntil.collectAsState()
+    if (until == 0L) return null
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(until) { while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000 - now % 1000) } }
+    return formatLeft(until - now)
+}
+
+/** 95 000 ms → "1:35". */
+fun formatLeft(ms: Long): String { val s = ((ms + 999) / 1000).coerceAtLeast(0); return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
+
 /** On / off for the wake word (the same switch as the Quick Settings tile and the tray icon). */
 @Composable
 fun ListeningPill(javy: Javy) {
     val s by javy.settings.collectAsState()
-    val on = s.listening
+    val left = quietLeft(javy)
+    val on = s.listening && left == null
     Row(Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) s.themeColor.asColor().copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f))
-        .clickable { javy.setListening(!on) }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) Color(0xFF3DDC97) else Color.Gray))
+        .clickable { if (left != null) javy.endQuiet() else javy.setListening(!on) }.padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) Color(0xFF3DDC97) else if (left != null) Color(0xFFFFB443) else Color.Gray))
         Spacer(Modifier.width(8.dp))
-        Text(if (on) "Listening" else "Not listening", color = Color.White, fontSize = 13.sp)
+        Text(if (left != null) "Quiet · $left" else if (on) "Listening" else "Not listening", color = Color.White, fontSize = 13.sp)
     }
 }
 
@@ -227,10 +245,12 @@ fun SwitchRow(title: String, detail: String? = null, checked: Boolean, enabled: 
 
 @Composable
 private fun Choice(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
-    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    // Scrolls sideways when it doesn't fit (the gender choice on a phone).
+    Row(Modifier.horizontalScroll(rememberScrollState()).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEach { (value, label) ->
             val on = value == selected
-            Text(label, color = if (on) Color.Black else Color.White, fontSize = 14.sp,
+            Text(label, color = if (on) Color.Black else Color.White, fontSize = 14.sp, maxLines = 1, softWrap = false,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) Color.White else Color.Transparent)
                     .clickable { onSelect(value) }.padding(horizontal = 14.dp, vertical = 8.dp))
         }
@@ -250,21 +270,25 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onCustomize: (() -
         Blob(0.3f, Phase.IDLE, s.themeColor.asColor(), Modifier.size(44.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text("Customize ${brain?.config?.name?.ifBlank { null } ?: "Jav"}", color = Color.White, fontSize = 16.sp)
-            Text("Colour, name, gender, wake words, personality and knowledge", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+            Text("Look, name, wake words, personality", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
         }
         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
     }
 
     Section("Javy") {
-        SwitchRow("Listening", "Wake word on. Off frees the mic; you can still type or tap the blob.", s.listening) { javy.setListening(it) }
-        SwitchRow("Wake chime", "A soft crystal sound when Jav wakes up.", s.chime) { on ->
+        SwitchRow("Listening", null, s.listening) { javy.setListening(it) }
+        SwitchRow("Wake chime", null, s.chime) { on ->
             javy.updateSettings { it.copy(chime = on) }
-            if (on) runCatching { javy.platform.playChime() }
+            if (on) runCatching { javy.platform.playChime(s.wakeSound) }
         }
-        SwitchRow("Type to Jav", "A text box under the answer, to type instead of speaking.", s.typeBoxOn(javy.platform.kind)) { on ->
+        if (s.chime) Choice(Chime.sounds, s.wakeSound) { id ->
+            javy.updateSettings { it.copy(wakeSound = id) }
+            runCatching { javy.platform.playChime(id) }
+        }
+        SwitchRow("Type to Jav", null, s.typeBoxOn(javy.platform.kind)) { on ->
             javy.updateSettings { it.copy(typeBox = on) }
         }
-        if (javy.platform.kind == "android") SwitchRow("Open on wake word", "Saying \"Jav\" brings Javy up over whatever is on screen.", s.openOnWake) { on ->
+        if (javy.platform.kind == "android") SwitchRow("Open on wake word", null, s.openOnWake) { on ->
             javy.updateSettings { it.copy(openOnWake = on) }
         }
         if (javy.platform.kind == "android") Row(verticalAlignment = Alignment.CenterVertically) {
@@ -278,14 +302,12 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onCustomize: (() -
         Section("Voice") {
             var thr by remember(va) { mutableStateOf(va.thresholdFor("jav")) }
             Text("Wake word sensitivity: ${((1 - thr) * 100).toInt()} %", color = Color.White, fontSize = 15.sp)
-            Text("Higher wakes more easily, and more often by mistake.", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
             Slider(1 - thr, { thr = 1 - it }, valueRange = 0.05f..0.7f, onValueChangeFinished = {
                 val c = va.copy(wakeThreshold = thr, wakeThresholds = va.wakeThresholds.mapValues { thr } + ("jav" to thr))
                 e.updateConfig(c); javy.platform.saveVa(c)
             })
             var follow by remember(va) { mutableStateOf(va.continuationWindowMs / 1000f) }
             Text("Follow-up window: ${follow.toInt()} s", color = Color.White, fontSize = 15.sp)
-            Text("How long Jav keeps listening after answering, without the wake word.", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
             Slider(follow, { follow = it }, valueRange = 5f..60f, onValueChangeFinished = {
                 val c = va.copy(continuationWindowMs = (follow * 1000).toLong()); e.updateConfig(c); javy.platform.saveVa(c)
             })
@@ -295,7 +317,14 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onCustomize: (() -
     vpuEngine?.let { e ->
         val vpu by e.config.collectAsState()
         Section("Speech recognition") {
-            SwitchRow("Faster finals", "Final transcripts in the quick live mode: ~4× faster on a phone, a bit worse on letters and numbers.", vpu.fastFinals) { on ->
+            // Its own processor, apart from the brain's: speech on the NPU and the brain on the CPU works, or the reverse.
+            if (javy.platform.vpuProcessors.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Processor", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Dropdown(javy.platform.vpuProcessors, vpu.processor) { p ->
+                    if (p != vpu.processor) { val c = vpu.copy(processor = p); javy.platform.saveVpu(c); javy.platform.restartVpu() }
+                }
+            }
+            SwitchRow("Faster finals", "Quicker, a bit less accurate", vpu.fastFinals) { on ->
                 val c = vpu.copy(fastFinals = on); e.updateConfig(c); javy.platform.saveVpu(c)
             }
             var lang by remember(vpu) { mutableStateOf(vpu.language) }
@@ -349,7 +378,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onCustomize: (() -
         val version by d.capsVersion.collectAsState()
         val cfg by d.config.collectAsState()
         val caps = remember(version, cfg) { d.capabilityInfo() }
-        Section("What Jav may do on this device") {
+        Section("Allowed on this device") {
             caps.forEach { c ->
                 SwitchRow(c.title, if (!c.available) "Unavailable here" else c.description, c.enabled, enabled = c.available) { d.setEnabled(c.id, it) }
             }
@@ -403,13 +432,12 @@ private fun CustomizeScreen(javy: Javy, onBack: () -> Unit) = Screen("Customize"
     val tick by javy.configTick.collectAsState()
     brain?.let { b ->
         val cfg = remember(tick, b) { b.config }
-        Section("Who Jav is") {
+        Section("Identity") {
             var name by remember(cfg) { mutableStateOf(cfg.name) }
             var gender by remember(cfg) { mutableStateOf(cfg.gender) }
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
             Text("Gender", color = Color.White, fontSize = 16.sp)
             Choice(listOf("" to "Not set", "male" to "Male", "female" to "Female", "neutral" to "Neutral"), gender) { gender = it }
-            Text("Changes how Jav talks about itself. Its own voice comes later.", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
             SaveButton(name.trim() != cfg.name || gender != cfg.gender) {
                 javy.saveBrain(cfg.copy(name = name.trim().ifEmpty { "Jav" }, gender = gender), restart = false)
             }
@@ -419,7 +447,6 @@ private fun CustomizeScreen(javy: Javy, onBack: () -> Unit) = Screen("Customize"
     vaEngine?.let { e ->
         val va by e.config.collectAsState()
         Section("Wake words") {
-            Text("Each wake word is its own trained model; only trained ones can be picked.", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
             snap.wakeLabels.forEach { label ->
                 val on = label !in va.disabledWakeWords
                 val others = snap.wakeLabels.count { it !in va.disabledWakeWords && it != label }
@@ -457,17 +484,16 @@ private fun KnowledgeEditor(b: jav.brain.Supervisor) {
     }
     Section("Personality") {
         when {
-            server == null -> Text("The knowledge server isn't connected to the proxy, so personality and facts can't be edited right now.",
+            server == null -> Text("Knowledge server offline.",
                 color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
             personality == null -> Text(status ?: "Loading…", color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
             else -> {
-                Text("How Jav talks. Shared by every Jav.", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
                 OutlinedTextField(personality!!, { personality = it }, Modifier.fillMaxWidth().height(160.dp))
             }
         }
     }
-    if (server != null && facts != null) Section("What Jav knows about you") {
-        Text("One fact per line. Jav also adds facts on its own when you tell it something worth keeping.", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+    if (server != null && facts != null) Section("Facts") {
+        Text("One per line", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
         OutlinedTextField(facts!!, { facts = it }, Modifier.fillMaxWidth().height(220.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             SaveButton(loaded != (personality to facts)) {

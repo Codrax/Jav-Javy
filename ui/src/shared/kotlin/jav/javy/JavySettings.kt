@@ -18,6 +18,8 @@ data class JavySettings(
     val typeBox: Boolean? = null,
     /** Phone: the wake word brings up the assistant overlay over whatever is on screen (owner's call: on by default). */
     val openOnWake: Boolean = true,
+    /** Which wake sound (Chime.sounds). */
+    val wakeSound: String = "bells",
 )
 
 fun JavySettings.typeBoxOn(platformKind: String) = typeBox ?: (platformKind != "android")

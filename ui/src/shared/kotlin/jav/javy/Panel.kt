@@ -142,7 +142,7 @@ fun JavyPanel(
     }
     val hint = @Composable {
         val text = when (phase) {
-            Phase.OFF -> "Not listening · tap to talk"
+            Phase.OFF -> quietLeft(javy)?.let { "Quiet for $it · tap to talk" } ?: "Not listening · tap to talk"
             Phase.IDLE -> if (turn == null) "Say \"Jav\" or tap to talk" else null
             Phase.LISTENING -> if (said == null) "Listening…" else null
             Phase.THINKING -> null

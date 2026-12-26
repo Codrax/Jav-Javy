@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -31,7 +33,9 @@ import jav.javy.Page
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The status bar shows the app's background (light icons on it).
+        val bar = jav.javy.JavyBackground.toArgb()
+        enableEdgeToEdge(statusBarStyle = androidx.activity.SystemBarStyle.dark(bar), navigationBarStyle = androidx.activity.SystemBarStyle.dark(bar))
         val missing = buildList {
             add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
@@ -46,7 +50,7 @@ class MainActivity : ComponentActivity() {
             pageSetter = { page = it }
             var ask by remember { mutableStateOf(!prefs.getBoolean("askedAssistant", false) && !AssistantRole.held(this)) }
             BackHandler(enabled = page != Page.HOME) { page = Page.HOME }
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().background(jav.javy.JavyBackground)) {
                 JavyApp(javy, Modifier.fillMaxSize().safeDrawingPadding(), page = page, onPage = { page = it })
             }
             if (ask) JavyTheme {
