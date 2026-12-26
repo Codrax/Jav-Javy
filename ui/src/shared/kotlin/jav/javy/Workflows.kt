@@ -190,6 +190,11 @@ private fun WorkflowList(javy: Javy, b: Supervisor, server: String, open: (Strin
             Button({ open("") }, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
                 Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("New workflow"))
             }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton({ scope.launch {
+                val text = runCatching { javy.platform.pickTextFile() }.getOrElse { status = tr("Failed: {0}", it.message ?: ""); null } ?: return@launch
+                call("workflows.import", buildJsonObject { put("text", text) }) { d -> tr("Imported {0}", (d?.get("name") as? JsonPrimitive)?.contentOrNull ?: "") }
+            } }) { Text(tr("Import"), color = Color.White) }
             status?.let { Spacer(Modifier.width(12.dp)); Text(it, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp) }
         }
     }

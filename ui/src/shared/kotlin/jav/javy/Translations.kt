@@ -311,4 +311,6 @@ internal val Romanian: Map<String, String> = mapOf(
     "Your desktop isn't KDE or GNOME: set a shortcut there that runs {0}" to "Desktopul tău nu e KDE sau GNOME: setează acolo o scurtătură care rulează {0}",
     "Registered with KDE" to "Înregistrat în KDE",
     "Added to GNOME's keyboard shortcuts" to "Adăugat la scurtăturile GNOME",
+    "Import" to "Importă",
+    "Imported {0}" to "Importat: {0}",
 )

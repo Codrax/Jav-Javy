@@ -317,6 +317,8 @@ internal val German: Map<String, String> = mapOf(
     "Your desktop isn't KDE or GNOME: set a shortcut there that runs {0}" to "Dein Desktop ist weder KDE noch GNOME: lege dort ein Kürzel an, das {0} ausführt",
     "Registered with KDE" to "Bei KDE registriert",
     "Added to GNOME's keyboard shortcuts" to "Zu den GNOME-Tastenkürzeln hinzugefügt",
+    "Import" to "Importieren",
+    "Imported {0}" to "Importiert: {0}",
 )
 
 internal val Spanish: Map<String, String> = mapOf(
@@ -634,6 +636,8 @@ internal val Spanish: Map<String, String> = mapOf(
     "Your desktop isn't KDE or GNOME: set a shortcut there that runs {0}" to "Tu escritorio no es KDE ni GNOME: crea allí un atajo que ejecute {0}",
     "Registered with KDE" to "Registrado en KDE",
     "Added to GNOME's keyboard shortcuts" to "Añadido a los atajos de GNOME",
+    "Import" to "Importar",
+    "Imported {0}" to "Importado: {0}",
 )
 
 internal val French: Map<String, String> = mapOf(
@@ -951,6 +955,8 @@ internal val French: Map<String, String> = mapOf(
     "Your desktop isn't KDE or GNOME: set a shortcut there that runs {0}" to "Ton bureau n'est ni KDE ni GNOME : crée-y un raccourci qui lance {0}",
     "Registered with KDE" to "Enregistré dans KDE",
     "Added to GNOME's keyboard shortcuts" to "Ajouté aux raccourcis de GNOME",
+    "Import" to "Importer",
+    "Imported {0}" to "Importé : {0}",
 )
 
 internal val Italian: Map<String, String> = mapOf(
@@ -1268,6 +1274,8 @@ internal val Italian: Map<String, String> = mapOf(
     "Your desktop isn't KDE or GNOME: set a shortcut there that runs {0}" to "Il tuo desktop non è KDE né GNOME: crea lì una scorciatoia che esegue {0}",
     "Registered with KDE" to "Registrata in KDE",
     "Added to GNOME's keyboard shortcuts" to "Aggiunta alle scorciatoie di GNOME",
+    "Import" to "Importa",
+    "Imported {0}" to "Importato: {0}",
 )
 
 internal val Portuguese: Map<String, String> = mapOf(
@@ -1585,4 +1593,6 @@ internal val Portuguese: Map<String, String> = mapOf(
     "Your desktop isn't KDE or GNOME: set a shortcut there that runs {0}" to "O teu ambiente não é KDE nem GNOME: cria lá um atalho que corra {0}",
     "Registered with KDE" to "Registado no KDE",
     "Added to GNOME's keyboard shortcuts" to "Adicionado aos atalhos do GNOME",
+    "Import" to "Importar",
+    "Imported {0}" to "Importado: {0}",
 )

@@ -82,6 +82,20 @@ class MainActivity : ComponentActivity() {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
         // Android refuses the assistant role prompt on many phones: then its settings page is the way.
         if (requestCode == AssistantRole.REQUEST && !AssistantRole.held(this)) AssistantRole.openSettings(this)
+        if (requestCode == PICK) { picking?.complete(if (resultCode == RESULT_OK) data?.data else null); picking = null }
+    }
+
+    private var picking: kotlinx.coroutines.CompletableDeferred<android.net.Uri?>? = null
+    /** Android's file picker (workflow import): the picked file's text, null if cancelled. */
+    suspend fun pickText(): String? {
+        val d = kotlinx.coroutines.CompletableDeferred<android.net.Uri?>()
+        picking?.complete(null); picking = d
+        @Suppress("DEPRECATION")
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK)
+        val uri = d.await() ?: return null
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -90,7 +104,7 @@ class MainActivity : ComponentActivity() {
         if (requestCode == PERMS) JavyService.start(this)
     }
 
-    companion object { private const val PERMS = 7701 }
+    companion object { private const val PERMS = 7701; private const val PICK = 7702 }
 }
 
 /** Extra for MainActivity: "settings" opens it on the Settings page ("Jav, open your settings"). */

@@ -61,6 +61,8 @@ interface JavyPlatform {
     suspend fun pairProxy(url: String, fingerprint: String, password: String): String? = "not supported here"
     /** Platform rows at the end of Settings (phone: default assistant, Shizuku). */
     @Composable fun ExtraSettings() {}
+    /** A file the owner picks (PC: a file dialog, phone: Android's picker), its text; null = cancelled / not here. */
+    suspend fun pickTextFile(): String? = null
     /** "Jav, open settings" (the brain's app.settings): the PC opens its settings window, the phone the Settings page. */
     fun openSettings() {}
     /** "Jav, close yourself" (the brain's app.quit): Javy shuts down after a moment (so the answer shows). */

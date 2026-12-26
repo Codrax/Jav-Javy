@@ -295,6 +295,17 @@ fun main(args: Array<String>) {
         }
         override fun playChime(id: String) = playPcm(Chime.pcm(id), Chime.RATE)
         override fun openSettings() { settingsOpen.value = true; settingsAsked.value++ }
+        override suspend fun pickTextFile(): String? = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            var picked: File? = null
+            javax.swing.SwingUtilities.invokeAndWait {
+                val d = java.awt.FileDialog(null as java.awt.Frame?, "Import a workflow", java.awt.FileDialog.LOAD)
+                d.directory = File(System.getProperty("user.home"), "Downloads").takeIf { it.isDirectory }?.path
+                d.file = "*.json"
+                d.isVisible = true
+                if (d.file != null) picked = File(d.directory, d.file)
+            }
+            picked?.takeIf { it.isFile }?.readText()
+        }
         override fun quit() { Thread { Thread.sleep(2500); exitProcess(0) }.start() }
     }
     val javy = Javy(settings, platform, MutableStateFlow(va), MutableStateFlow(vpu), brainFlow, MutableStateFlow(dcm), MutableStateFlow(output))
