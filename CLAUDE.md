@@ -158,7 +158,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   confirm), add from a pasted pairing block. Needs a proxy with `DELETE /clients/<uuid>` (Jav-CAP after 0.1.4).
 - Workflows (owner): `Workflows.kt`, Page.WORKFLOWS: a big row under Customize in Settings (PC, owner); the phone
   has bottom tabs instead of the home screen's icons (owner): Home, Workflows, Customize, Settings (`JavyApp(tabs = true)`,
-  `JavyTabs`; no back arrows there, Back goes home). A list (run = sends "Run workflow X" to the brain, rename, duplicate, export to ~/Downloads with this device's
+  `JavyTabs`; no back arrows there, Back goes home). Landscape / tablets (window wider than tall, or ≥ 840 dp): the tabs become a rail at the
+  left (`JavyRail`, owner); the home blob shrinks on short screens (110 / 160 / 240 dp). A list (run = sends "Run workflow X" to the brain, rename, duplicate, export to ~/Downloads with this device's
   own device control, delete with a confirm, Import: a file picked with `JavyPlatform.pickTextFile`, PC file dialog / Android's picker) and an editor (name; steps in order with up / down; "+" adds In words / Device
   action (action typed or picked from every device with capabilities and this Jav's own: calculate, weather, wait…, a device menu whose first entry is "The device I ask on", one box
   per parameter from the brain's ActionHints) / IF … THEN). Saved with workflows.set on the Jav-Workflows server. A run shows each step numbered in the answer card (`Step.label`).

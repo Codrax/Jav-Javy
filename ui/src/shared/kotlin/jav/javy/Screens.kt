@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -112,11 +115,17 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
     var workflowsBack by remember { mutableStateOf(Page.HOME) }   // Workflows opens from Home or Settings
     fun go(p: Page) { if (p == Page.WORKFLOWS && current != Page.WORKFLOWS) workflowsBack = current; current = p; onPage(p) }
     val settings by javy.settings.collectAsState()
-    JavyTheme {
-        Column(modifier.fillMaxSize().background(Bg)) {
+    JavyTheme { androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize().background(Bg)) {
+        // Landscape and tablets (owner): the tabs become a rail on the left, the page beside it.
+        val rail = tabs && (maxWidth > maxHeight || maxWidth >= 840.dp)
+        @Composable fun Pages(m: Modifier) {
             // Pages pad themselves for the system bars (phone; nothing on the PC): Home draws its gradient under them. With
-            // tabs (the phone, owner) the bar at the bottom takes the navigation bar's inset.
-            Box(Modifier.weight(1f).fillMaxWidth().then(if (tabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
+            // tabs (the phone, owner) the bar at the bottom (or the rail at the left) takes those insets.
+            Box(m.then(when {
+                rail -> Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Start))
+                tabs -> Modifier.consumeWindowInsets(WindowInsets.navigationBars)
+                else -> Modifier
+            })) {
                 if (current == Page.HOME && !settingsOnly) Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) }, { go(Page.WORKFLOWS) }, icons = !tabs)
                 else Box(Modifier.fillMaxSize().safeDrawingPadding()) { when (current) {
                     Page.HOME -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }) { go(Page.WORKFLOWS) }
@@ -130,10 +139,33 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
                     Page.WORKFLOWS -> WorkflowsScreen(javy, if (tabs) null else ({ go(workflowsBack.takeIf { it != Page.WORKFLOWS } ?: Page.HOME) }))
                 } }
             }
-            if (tabs) JavyTabs(if (current == Page.MODELS) Page.SETTINGS else current) { go(it) }
+        }
+        val tab = if (current == Page.MODELS) Page.SETTINGS else current
+        if (rail) Row(Modifier.fillMaxSize()) { JavyRail(tab) { go(it) }; Pages(Modifier.weight(1f).fillMaxHeight()) }
+        else Column(Modifier.fillMaxSize()) {
+            Pages(Modifier.weight(1f).fillMaxWidth())
+            if (tabs) JavyTabs(tab) { go(it) }
         }
         if (showCertDialog) ProxyCertDialog(javy)
         if (showCertDialog) ActionConfirmDialog()
+    } }
+}
+
+private val TABS = listOf(Triple(Page.HOME, "Home", Icons.Filled.Home), Triple(Page.WORKFLOWS, "Workflows", Icons.AutoMirrored.Filled.List),
+    Triple(Page.CUSTOMIZE, "Customize", Icons.Filled.Face), Triple(Page.SETTINGS, "Settings", Icons.Filled.Settings))
+
+/** The tabs as a rail at the left (landscape, tablets; owner). */
+@Composable
+private fun JavyRail(current: Page, go: (Page) -> Unit) {
+    androidx.compose.material3.NavigationRail(containerColor = CardBg) {
+        Spacer(Modifier.weight(1f))
+        TABS.forEach { (p, label, icon) ->
+            androidx.compose.material3.NavigationRailItem(current == p, { go(p) }, { Icon(icon, null) }, label = { Text(tr(label)) },
+                colors = androidx.compose.material3.NavigationRailItemDefaults.colors(selectedIconColor = Color.Black, selectedTextColor = Color.White,
+                    indicatorColor = Color.White, unselectedIconColor = Color.White.copy(alpha = 0.6f), unselectedTextColor = Color.White.copy(alpha = 0.6f)),
+                modifier = Modifier.padding(vertical = 4.dp))
+        }
+        Spacer(Modifier.weight(1f))
     }
 }
 
@@ -141,8 +173,7 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
 @Composable
 private fun JavyTabs(current: Page, go: (Page) -> Unit) {
     NavigationBar(containerColor = CardBg) {
-        listOf(Triple(Page.HOME, "Home", Icons.Filled.Home), Triple(Page.WORKFLOWS, "Workflows", Icons.AutoMirrored.Filled.List),
-            Triple(Page.CUSTOMIZE, "Customize", Icons.Filled.Face), Triple(Page.SETTINGS, "Settings", Icons.Filled.Settings)).forEach { (p, label, icon) ->
+        TABS.forEach { (p, label, icon) ->
             NavigationBarItem(current == p, { go(p) }, { Icon(icon, null) }, label = { Text(tr(label)) },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.Black, selectedTextColor = Color.White,
                     indicatorColor = Color.White, unselectedIconColor = Color.White.copy(alpha = 0.6f), unselectedTextColor = Color.White.copy(alpha = 0.6f)))
@@ -259,9 +290,13 @@ private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomi
                     IconButton(onSettings) { Icon(Icons.Filled.Settings, tr("Settings"), tint = Color.White.copy(alpha = 0.8f)) }
                 } else Spacer(Modifier.width(12.dp))
             }
-            // The phone's home always has the type box (owner: the switch is for the overlay).
-            JavyPanel(javy, blobTop, Modifier.weight(1f).fillMaxWidth().padding(top = if (blobTop) 12.dp else 0.dp), blobSize = 240.dp,
-                showInput = if (javy.platform.kind == "android") true else null)
+            // The phone's home always has the type box (owner: the switch is for the overlay). A short screen (landscape)
+            // gets a smaller blob, so the answer and the box still fit.
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val blob = when { maxHeight < 420.dp -> 110.dp; maxHeight < 600.dp -> 160.dp; else -> 240.dp }
+                JavyPanel(javy, blobTop, Modifier.fillMaxSize().padding(top = if (blobTop) 12.dp else 0.dp), blobSize = blob,
+                    showInput = if (javy.platform.kind == "android") true else null)
+            }
         }
     }
 }
