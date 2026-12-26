@@ -217,6 +217,7 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
     /** Tasks.org (capability "android"): the list new tasks go to (owner: "next to the Tasks.org permission"). */
     @Composable
     override fun CapabilityExtra(id: String) {
+        if (id == "calendar") { CalendarPicker(); return }
         if (id != "android") return
         var lists by remember { mutableStateOf(emptyList<jav.dcm.android.TasksOrg.TaskList>()) }
         var chosen by remember { mutableStateOf(jav.dcm.android.TasksOrg.defaultList(ctx)) }
@@ -232,6 +233,29 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
                 androidx.compose.material3.DropdownMenu(open, { open = false }) {
                     androidx.compose.material3.DropdownMenuItem({ Text(tr("The list I use most")) }, { chosen = 0L; jav.dcm.android.TasksOrg.setDefaultList(ctx, 0L); open = false })
                     for (l in lists) androidx.compose.material3.DropdownMenuItem({ Text(l.title) }, { chosen = l.id; jav.dcm.android.TasksOrg.setDefaultList(ctx, l.id); open = false })
+                }
+            }
+        }
+    }
+
+    /** The calendar new events go to (owner: a default, unless another one is named). */
+    @Composable
+    private fun CalendarPicker() {
+        var cals by remember { mutableStateOf(emptyList<jav.dcm.android.PhoneCalendar.Cal>()) }
+        var chosen by remember { mutableStateOf(jav.dcm.android.PhoneCalendar.defaultCalendar(ctx)) }
+        var open by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { cals = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { jav.dcm.android.PhoneCalendar.writableCalendars(ctx) } }
+        if (cals.isEmpty()) return
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(tr("New events go to"), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.weight(1f))
+            androidx.compose.foundation.layout.Box {
+                androidx.compose.material3.TextButton({ open = true }) {
+                    Text(cals.firstOrNull { it.id == chosen }?.name ?: tr("The main calendar"), color = Color.White)
+                }
+                androidx.compose.material3.DropdownMenu(open, { open = false }) {
+                    androidx.compose.material3.DropdownMenuItem({ Text(tr("The main calendar")) }, { chosen = 0L; jav.dcm.android.PhoneCalendar.setDefaultCalendar(ctx, 0L); open = false })
+                    for (c in cals) androidx.compose.material3.DropdownMenuItem({ Text(if (c.account.isNotBlank() && c.account != c.name) "${c.name}  ·  ${c.account}" else c.name) },
+                        { chosen = c.id; jav.dcm.android.PhoneCalendar.setDefaultCalendar(ctx, c.id); open = false })
                 }
             }
         }
