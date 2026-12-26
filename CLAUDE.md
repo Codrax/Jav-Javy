@@ -155,5 +155,10 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Manage clients (owner): Settings → Proxy → Manage clients (`ProxyClients.kt`): the proxy's password (held only while the
   dialog is open, `jav.brain.ProxyAdmin`), then every device in cap.conf (online dot, platform, "this device"), remove (a
   confirm), add from a pasted pairing block. Needs a proxy with `DELETE /clients/<uuid>` (Jav-CAP after 0.1.4).
+- Workflows (owner): `Workflows.kt`, Page.WORKFLOWS: on the phone an icon next to Customize, on the PC Customize → Edit
+  workflows. A list (run = sends "Run workflow X" to the brain, rename, duplicate, export to ~/Downloads with this device's
+  own device control, delete with a confirm) and an editor (name; steps in order with up / down; "+" adds In words / Device
+  action (action typed or picked from the linked devices, a device menu whose first entry is "The device I ask on", one box
+  per parameter from the brain's ActionHints) / IF … THEN). Saved with workflows.set on the Jav-Workflows server.
 - Allow buttons: `SpecialAccess.requestFor` asks for that capability's own permissions; denied twice → app info.
 

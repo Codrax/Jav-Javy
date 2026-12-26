@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -84,7 +85,7 @@ val JavyBackground = Color(0xFF0B0B10)
 private val Bg = JavyBackground
 internal val CardBg = Color(0xFF17171F)
 
-enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS }
+enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, WORKFLOWS }
 
 /** The dark theme every Javy screen uses. */
 @Composable
@@ -101,17 +102,19 @@ fun JavyTheme(content: @Composable () -> Unit) {
 fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean? = null, page: Page = Page.HOME, onPage: (Page) -> Unit = {},
             settingsOnly: Boolean = false, showCertDialog: Boolean = true) {
     var current by remember(page) { mutableStateOf(page) }
-    fun go(p: Page) { current = p; onPage(p) }
+    var workflowsBack by remember { mutableStateOf(Page.HOME) }   // Workflows opens from Home (phone) or Customize (PC)
+    fun go(p: Page) { if (p == Page.WORKFLOWS) workflowsBack = current; current = p; onPage(p) }
     val settings by javy.settings.collectAsState()
     JavyTheme {
         Box(modifier.fillMaxSize().background(Bg)) {
             // Pages pad themselves for the system bars (phone; nothing on the PC): Home draws its gradient under them.
-            if (current == Page.HOME && !settingsOnly) Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) })
+            if (current == Page.HOME && !settingsOnly) Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) }, { go(Page.WORKFLOWS) })
             else Box(Modifier.fillMaxSize().safeDrawingPadding()) { when (current) {
                 Page.HOME -> SettingsScreen(javy, null, { go(Page.MODELS) }) { go(Page.CUSTOMIZE) }
                 Page.SETTINGS -> if (settingsOnly) SettingsScreen(javy, null, { go(Page.MODELS) }) { go(Page.CUSTOMIZE) } else SettingsScreen(javy, { go(Page.HOME) }, { go(Page.MODELS) })
                 Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
-                Page.CUSTOMIZE -> CustomizeScreen(javy) { go(if (settingsOnly) Page.SETTINGS else Page.HOME) }
+                Page.CUSTOMIZE -> CustomizeScreen(javy, { go(Page.WORKFLOWS) }) { go(if (settingsOnly) Page.SETTINGS else Page.HOME) }
+                Page.WORKFLOWS -> WorkflowsScreen(javy) { go(workflowsBack.takeIf { it != Page.WORKFLOWS } ?: Page.HOME) }
             } }
         }
         if (showCertDialog) ProxyCertDialog(javy)
@@ -211,7 +214,7 @@ fun ProxyCertWarning(javy: Javy, p: CertPrompt, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomize: () -> Unit) {
+private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomize: () -> Unit, onWorkflows: () -> Unit) {
     val settings by javy.settings.collectAsState()
     val accent = settings.themeColor.asColor()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
@@ -222,6 +225,8 @@ private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomi
                 Text(brain?.config?.name ?: "Jav", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 ListeningPill(javy)
+                // Workflows next to Customize (owner).
+                IconButton(onWorkflows) { Icon(Icons.AutoMirrored.Filled.List, tr("Workflows"), tint = Color.White.copy(alpha = 0.8f)) }
                 IconButton(onCustomize) { Icon(Icons.Filled.Face, tr("Customize"), tint = Color.White.copy(alpha = 0.8f)) }
                 IconButton(onSettings) { Icon(Icons.Filled.Settings, tr("Settings"), tint = Color.White.copy(alpha = 0.8f)) }
             }
@@ -766,7 +771,7 @@ private fun Dropdown(options: List<String>, selected: String, onSelect: (String)
 // ---------------------------------------------------------------------------------------------------- Customize
 
 @Composable
-private fun CustomizeScreen(javy: Javy, onBack: () -> Unit) = Screen("Customize", onBack) {
+private fun CustomizeScreen(javy: Javy, onWorkflows: () -> Unit, onBack: () -> Unit) = Screen("Customize", onBack) {
     val s by javy.settings.collectAsState()
     val brain by javy.brain.collectAsState()
     val vaEngine by javy.va.collectAsState()
@@ -848,6 +853,11 @@ private fun CustomizeScreen(javy: Javy, onBack: () -> Unit) = Screen("Customize"
     }
 
     brain?.let { b -> KnowledgeEditor(b) }
+    // Workflows (owner: on the PC under Customize Jav).
+    Section("Workflows") {
+        Text(tr("Named step-by-step routines: \"Jav, run workflow …\"."), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+        OutlinedButton(onWorkflows) { Text(tr("Edit workflows"), color = Color.White) }
+    }
 }
 
 /** Personality and facts, read from and saved to the knowledge server through the proxy. */
