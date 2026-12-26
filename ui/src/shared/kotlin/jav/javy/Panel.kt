@@ -275,6 +275,9 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, se
         Column(Modifier.animateContentSize(SafeTween())) {
         Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Sent by another Jav (owner: a label only; the brain just gets the request).
+            if (turn.from.isNotBlank()) Text(tr("From {0}", turn.from), color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFF0F0F5)).padding(horizontal = 8.dp, vertical = 3.dp))
             val steps = turn.steps
             val answerStep = if (turn.finished) steps.indexOfLast { it.say.isNotBlank() } else -1
             steps.forEachIndexed { i, step ->

@@ -320,6 +320,7 @@ internal val German: Map<String, String> = mapOf(
     "Import" to "Importieren",
     "Imported {0}" to "Importiert: {0}",
     "In the overlay" to "Im Overlay",
+    "From {0}" to "Von {0}",
 )
 
 internal val Spanish: Map<String, String> = mapOf(
@@ -640,6 +641,7 @@ internal val Spanish: Map<String, String> = mapOf(
     "Import" to "Importar",
     "Imported {0}" to "Importado: {0}",
     "In the overlay" to "En la superposición",
+    "From {0}" to "De {0}",
 )
 
 internal val French: Map<String, String> = mapOf(
@@ -960,6 +962,7 @@ internal val French: Map<String, String> = mapOf(
     "Import" to "Importer",
     "Imported {0}" to "Importé : {0}",
     "In the overlay" to "Dans la superposition",
+    "From {0}" to "De {0}",
 )
 
 internal val Italian: Map<String, String> = mapOf(
@@ -1280,6 +1283,7 @@ internal val Italian: Map<String, String> = mapOf(
     "Import" to "Importa",
     "Imported {0}" to "Importato: {0}",
     "In the overlay" to "Nella sovrapposizione",
+    "From {0}" to "Da {0}",
 )
 
 internal val Portuguese: Map<String, String> = mapOf(
@@ -1600,4 +1604,5 @@ internal val Portuguese: Map<String, String> = mapOf(
     "Import" to "Importar",
     "Imported {0}" to "Importado: {0}",
     "In the overlay" to "Na sobreposição",
+    "From {0}" to "De {0}",
 )
