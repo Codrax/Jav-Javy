@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
         if (intent.getStringExtra(EXTRA_PAGE) == "settings") pageSetter(Page.SETTINGS)
     }
 
-    override fun onResume() { super.onResume(); Visible.main = true; Grants.attach(this) }
+    override fun onResume() { super.onResume(); Visible.main = true; Visible.activity = java.lang.ref.WeakReference(this); Grants.attach(this) }
     override fun onPause() { Visible.main = false; Grants.detach(this); super.onPause() }
 
     @Deprecated("Deprecated in Java")

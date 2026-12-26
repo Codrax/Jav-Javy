@@ -1,6 +1,7 @@
 package jav.javy.android
 
 import android.app.Activity
+import android.content.Intent
 import android.content.ComponentName
 import android.content.Context
 import android.media.AudioAttributes
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -135,6 +137,23 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
         }.start()
     }
 
+    override fun fixCapability(id: String, reason: String?): Boolean {
+        val a = Visible.activity?.get() ?: return false
+        val r = reason.orEmpty()
+        when {
+            // Files: Android's own "All files access" page for Javy (no Shizuku needed).
+            id == "filesystem" && android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager() ->
+                runCatching { a.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:${a.packageName}"))) }
+                    .onFailure { a.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+            "turn it on" in r -> DcmHolder.setShizukuEnabled(a, true)
+            "isn't running" in r -> a.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")?.let { a.startActivity(it) }
+                ?: return false
+            "hasn't allowed" in r -> jav.dcm.android.ShizukuShell.requestPermission()
+            else -> SpecialAccess.requestForEnabled(a)
+        }
+        return true
+    }
+
     @Composable
     override fun ExtraSettings() {
         val a = LocalContext.current as Activity
@@ -149,9 +168,17 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
                 }
                 if (!held) OutlinedButton({ AssistantRole.request(a); tick++ }) { Text("Set") }
             }
-            var shizuku by remember { mutableStateOf(DcmHolder.shizukuEnabled(a)) }
-            SwitchRow("Shizuku", "Shell-level actions (screenshots, input, closing apps). Needs the Shizuku app.", shizuku) {
-                DcmHolder.setShizukuEnabled(a, it); shizuku = it
+            // On only when it really works: enabled here, the Shizuku app running, and it allowed Javy (owner: the switch
+            // showed on while Shizuku hadn't allowed Javy, and everything needing it was greyed out).
+            var poll by remember { mutableStateOf(0) }
+            LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1_500); poll++ } }
+            val enabled = remember(poll, tick) { DcmHolder.shizukuEnabled(a) }
+            val problem = remember(poll, tick) { jav.dcm.android.ShizukuShell.problem(enabled) }
+            SwitchRow("Shizuku", if (enabled && problem != null) problem.replaceFirstChar { it.uppercase() } else "Screenshots, input, locking, closing apps",
+                enabled && problem == null) { on ->
+                if (on && enabled && problem != null && "isn't running" in problem)
+                    a.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")?.let { a.startActivity(it) }
+                DcmHolder.setShizukuEnabled(a, on); tick++
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ SpecialAccess.requestForEnabled(a) }) { Text("Permissions") }
@@ -165,6 +192,8 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
 
 /** Which Javy screens are showing (a wake doesn't open the overlay over Javy itself). */
 object Visible {
+    /** The Javy screen in front (Settings' "Allow" buttons open other screens from it). */
+    @Volatile var activity: java.lang.ref.WeakReference<Activity>? = null
     @Volatile var main = false
     @Volatile var assist = false
     val any get() = main || assist

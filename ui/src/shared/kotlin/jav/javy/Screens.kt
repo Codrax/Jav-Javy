@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -357,6 +358,17 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 javy.saveBrain(cfg.copy(model = cfg.model.copy(processor = processor)), restart = true)
             }
         }
+        Section("Web search") {
+            var engine by remember(cfg) { mutableStateOf(cfg.searchEngine) }
+            var url by remember(cfg) { mutableStateOf(cfg.searchUrl) }
+            Choice(listOf("duckduckgo" to "DuckDuckGo", "wikipedia" to "Wikipedia", "searxng" to "SearXNG", "custom" to "Custom", "off" to "Off"), engine) { engine = it }
+            if (engine == "searxng" || engine == "custom")
+                OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(if (engine == "searxng") "Instance address (https://…)" else "Search address, %s = the query") })
+            SaveButton(engine != cfg.searchEngine || url != cfg.searchUrl) {
+                javy.saveBrain(cfg.copy(searchEngine = engine, searchUrl = url.trim()), restart = false)
+            }
+        }
         Section("Proxy") {
             var url by remember(cfg) { mutableStateOf(cfg.capUrl) }
             var pw by remember(cfg) { mutableStateOf(cfg.capPassword) }
@@ -381,10 +393,26 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
     dcm?.let { d ->
         val version by d.capsVersion.collectAsState()
         val cfg by d.config.collectAsState()
-        val caps = remember(version, cfg) { d.capabilityInfo() }
+        // Permissions are granted in other screens (Shizuku, Android settings): look again every 2 s, re-announce on a change.
+        var poll by remember { mutableStateOf(0) }
+        LaunchedEffect(d) { while (true) { kotlinx.coroutines.delay(2_000); poll++ } }
+        val caps = remember(version, cfg, poll) { d.capabilityInfo() }
+        var lastAvailable by remember { mutableStateOf<Set<String>?>(null) }
+        LaunchedEffect(caps) {
+            val now = caps.filter { it.available }.map { it.id }.toSet()
+            if (lastAvailable != null && now != lastAvailable) d.capabilitiesChanged()
+            lastAvailable = now
+        }
         Section("Allowed on this device") {
             caps.forEach { c ->
-                SwitchRow(c.title, if (!c.available) "Unavailable here" else c.description, c.enabled, enabled = c.available) { d.setEnabled(c.id, it) }
+                if (c.available) SwitchRow(c.title, c.description, c.enabled) { d.setEnabled(c.id, it) }
+                else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(c.title, color = Color.White.copy(alpha = 0.6f), fontSize = 16.sp)
+                        Text(c.reason?.replaceFirstChar { it.uppercase() } ?: "Unavailable here", color = Color.White.copy(alpha = 0.45f), fontSize = 13.sp)
+                    }
+                    if (!c.admin) TextButton({ javy.platform.fixCapability(c.id, c.reason) }) { Text("Allow") }
+                }
             }
         }
     }

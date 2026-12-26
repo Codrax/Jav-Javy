@@ -50,6 +50,15 @@ private val DownloadIcon = materialIcon("Download") {
     }
 }
 
+/** " · 12.3 MB/s · 2 min left" */
+private fun speed(bps: Long, left: Long): String {
+    if (bps <= 0) return ""
+    val rate = if (bps >= 1_000_000) "%.1f MB/s".format(bps / 1e6) else "${bps / 1000} kB/s"
+    val sec = left / bps
+    val eta = when { sec < 60 -> "${sec}s left"; sec < 3600 -> "${sec / 60} min left"; else -> "%.1f h left".format(sec / 3600.0) }
+    return " · $rate · $eta"
+}
+
 private fun gb(bytes: Long) = if (bytes <= 0) "" else "%.1f GB".format(bytes / 1e9)
 
 /**
@@ -129,7 +138,7 @@ private fun ModelItem(r: ModelRow, active: Boolean, dl: ModelDownload?, onSelect
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(e.name, color = if (r.installed || running) Color.White else Color.White.copy(alpha = 0.75f), fontSize = 15.sp)
             val sub = when {
-                running -> "Downloading · ${gb(dl!!.done)} of ${gb(dl.total)}"
+                running -> "Downloading · ${gb(dl!!.done)} of ${gb(dl.total)}" + speed(dl.bytesPerSec, dl.total - dl.done)
                 dl?.error != null -> "Failed: ${dl.error}"
                 else -> listOf(e.note, gb(e.size)).filter { it.isNotBlank() }.joinToString(" · ")
             }

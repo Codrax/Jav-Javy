@@ -43,6 +43,8 @@ interface JavyPlatform {
     fun restartVpu() {}
     /** Persists the brain's config. [restart]: the model or the proxy changed, so the brain is reloaded. */
     fun saveBrain(c: BrainConfig, restart: Boolean)
+    /** Tries to make an unavailable capability available (asks for its permission, Shizuku, …). False = nothing to do. */
+    fun fixCapability(id: String, reason: String?): Boolean = false
     /** The brain's model folder (Models page: download, delete, pick). Null = no local models here. */
     val models: jav.brain.ModelStore? get() = null
     /** Plays one of [Chime.sounds]. */
