@@ -269,10 +269,11 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, se
                onSuggestion: (jav.brain.Suggestion) -> Unit = {}) {
     Surface(modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(if (radius < 20.dp) 8.dp else 18.dp, RoundedCornerShape(radius), ambientColor = Color.Black.copy(alpha = 0.3f)),
         shape = RoundedCornerShape(radius), color = Color.White) {
-        // The pills stay at the bottom, outside the scrolling part (a long answer with pictures hid them on the phone).
+        // The pills are the last thing in the scrolling part (owner: outside it, they got squashed on the phone when the
+        // answer scrolled).
         val pills = turn.status == "done" && turn.suggestions.isNotEmpty()
         Column(Modifier.animateContentSize(SafeTween())) {
-        Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = if (pills) 10.dp else 18.dp),
+        Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val steps = turn.steps
             val answerStep = if (turn.finished) steps.indexOfLast { it.say.isNotBlank() } else -1
@@ -303,8 +304,8 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, se
                 }
                 else -> ThinkingDots()
             }
+            if (pills) SuggestionPills(turn.suggestions, onSuggestion, Modifier.padding(top = 2.dp))
         }
-        if (pills) SuggestionPills(turn.suggestions, onSuggestion, Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp))
         }
     }
 }

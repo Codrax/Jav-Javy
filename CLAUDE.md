@@ -138,7 +138,7 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Unload now (Settings → Free memory when idle, and the PC tray): `Javy.unloadNow()` frees the brain's model and Whisper.
 - PC popup animations are tweens, never springs (`SafeTween`): the popup resizes its window mid-frame and Compose Desktop
   then handed a spring an earlier frame time → "AnimationVector cannot contain a NaN", the popup died.
-- Suggestion pills (owner): under a finished answer, outside the card's scroll (a long answer hid them on the phone): links
+- Suggestion pills (owner): under a finished answer, the last thing in the card's scroll (outside it they got squashed on the phone): links
   with a link icon (site address, or a found file / folder opened on its device), then short replies that send themselves
   as typed input (`Javy.useSuggestion`). Settings → Suggestions (the brain's `suggestions`, no restart).
 - Permissions (owner): Settings → Allowed on this device has a Disable / Ask / Enable select per capability, and per
