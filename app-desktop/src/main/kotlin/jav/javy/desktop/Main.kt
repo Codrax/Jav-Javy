@@ -163,7 +163,9 @@ fun main(args: Array<String>) {
     val whisper = File(vpuCfg.model).let { if (it.isAbsolute) it else File(root, "Jav-VPU/models/${vpuCfg.model}") }
         .let { f -> if (!f.isFile && vpuCfg.model == jav.vpu.DEFAULT_MODEL) File(root, "Jav-VPU/models/${jav.vpu.OLD_DEFAULT_MODEL}").takeIf { it.isFile } ?: f else f }
     val sttLog = mutableListOf<String>()
-    val stt = if (whisper.isFile) WhisperSpeechToText.open(whisper.absolutePath) { sttLog += it } else MissingSpeechToText("model not found: $whisper")
+    val stt = jav.vpu.IdleSpeechToText({
+        if (whisper.isFile) WhisperSpeechToText.open(whisper.absolutePath) { sttLog += it } else MissingSpeechToText("model not found: $whisper")
+    }, vpuCfg.unloadAfterMin * 60_000L, System::currentTimeMillis).also { it.load() }
     val vpu = VpuEngine(vpuCfg, stt, (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 8), System::currentTimeMillis)
     scope.launch { vpu.logEvents.collect { log("vpu", it.level.name, it.message) } }
     val vpuServer = VpuServer(vpu).also { runCatching { it.start(vpuCfg.listenHost, vpuCfg.listenPort) }.onFailure { e -> log("vpu", "ERROR", "port ${vpuCfg.listenPort}: ${e.message}") } }
@@ -180,7 +182,8 @@ fun main(args: Array<String>) {
         val startup = mutableListOf<String>()
         val llm = if (c.model.kind == "openai") OpenAiLlm(c.model, System::currentTimeMillis) else {
             val f = File(c.model.path).let { if (it.isAbsolute) it else File(brainModels, c.model.path) }
-            LocalLlm.open(f.absolutePath, c.model.contextSize, c.model.threads, { startup += it }, if (c.model.processor == "cpu") 0 else c.model.gpuLayers)
+            jav.brain.IdleLlm({ LocalLlm.open(f.absolutePath, c.model.contextSize, c.model.threads, { startup += it }, if (c.model.processor == "cpu") 0 else c.model.gpuLayers) },
+                c.unloadAfterMin * 60_000L, System::currentTimeMillis).also { kotlinx.coroutines.runBlocking { it.load() } }
         }
         // An unknown / changed proxy certificate: refused, and the owner asked (the warning window below).
         return BrainRuntime.start(c, llm, conf, linkDir, startup, askTrust = jav.javy.ProxyTrust::ask)

@@ -24,6 +24,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
@@ -358,6 +360,20 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 javy.saveBrain(cfg.copy(model = cfg.model.copy(processor = processor)), restart = true)
             }
         }
+        Section("Free memory when idle") {
+            // Speech recognition and the brain's model are freed after this long unused; the wake word keeps listening
+            // and the next request loads them again (a few seconds). Owner's option, for RAM / battery.
+            val minutes = cfg.unloadAfterMin
+            Choice(listOf("0" to "Never", "10" to "10 min", "30" to "30 min", "60" to "1 hour"), minutes.toString()) { v ->
+                val m = v.toInt()
+                javy.saveBrain(cfg.copy(unloadAfterMin = m), restart = false)
+                (b.llm as? jav.brain.IdleLlm)?.idleMs = m * 60_000L
+                vpuEngine?.let { e ->
+                    val c = e.config.value.copy(unloadAfterMin = m); e.updateConfig(c); javy.platform.saveVpu(c)
+                    (e.stt as? jav.vpu.IdleSpeechToText)?.idleMs = m * 60_000L
+                }
+            }
+        }
         Section("Web search") {
             var engine by remember(cfg) { mutableStateOf(cfg.searchEngine) }
             var url by remember(cfg) { mutableStateOf(cfg.searchUrl) }
@@ -378,9 +394,12 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             // Knowledge: the knowledge server is online at the proxy (a device with the "knowledge" capability).
             val devs by b.devices.collectAsState()
             val knowledgeOn = devs.any { it.connected && "knowledge" in it.capabilities }
-            Text("Jav: " + when (linked) { true -> "linked"; false -> "not linked"; null -> "no proxy" } +
-                "   ·   Device control: " + (if (dcmLink?.connected == true) "linked" else "not linked") +
-                "   ·   Knowledge: " + if (knowledgeOn) "linked" else "not linked", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+            // Lime check = linked, red ✗ = not (owner).
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                LinkMark("Jav", linked == true)
+                LinkMark("Device control", dcmLink?.connected == true)
+                LinkMark("Knowledge", knowledgeOn)
+            }
             OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Address (https://host:7720)") }, singleLine = true)
             OutlinedTextField(pw, { pw = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
             OutlinedTextField(pin, { pin = it }, Modifier.fillMaxWidth(), label = { Text("Certificate fingerprint (optional)") }, singleLine = true)
@@ -427,6 +446,21 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
 @Composable
 private fun SaveButton(enabled: Boolean, label: String = "Save", onClick: () -> Unit) {
     Button(onClick, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text(label) }
+}
+
+/** Material's "cancel": a solid circle with the ✗ cut out (only the core icons are bundled). */
+private val CancelCircle = androidx.compose.ui.graphics.vector.ImageVector.Builder("Cancel", 24.dp, 24.dp, 24f, 24f).addPath(
+    androidx.compose.ui.graphics.vector.addPathNodes("M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z"),
+    fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
+
+@Composable
+private fun LinkMark(label: String, ok: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(5.dp))
+        Icon(if (ok) Icons.Filled.CheckCircle else CancelCircle, if (ok) "linked" else "not linked",
+            tint = if (ok) Color(0xFFA3E635) else Color(0xFFEF4444), modifier = Modifier.size(17.dp))
+    }
 }
 
 @Composable
