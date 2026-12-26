@@ -50,6 +50,7 @@ dependencies {
     implementation("jav.va:android-host")
     implementation("jav.vpu:android-host")
     implementation("jav.brain:android-host")
+    implementation("jav.output:android-host")
     implementation("jav.dcm:android-host")
     implementation(libs.androidx.core)
     implementation(libs.androidx.activity.compose)

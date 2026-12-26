@@ -25,5 +25,6 @@ includeBuild("../Jav-VPU-VoiceActivation")
 includeBuild("../Jav-VPU")
 includeBuild("../Jav-Brain")
 includeBuild("../Jav-DCM")
+includeBuild("../Jav-Output")
 
 include(":ui", ":app-android", ":app-desktop")

@@ -42,6 +42,7 @@ class JavyService : Service() {
         // An unknown / changed proxy certificate: refused, and the owner asked (a big warning in Javy + a notification).
         BrainHolder.askTrust = jav.javy.ProxyTrust::ask
         jav.javy.ProxyTrust.onPrompt = { p -> certNotification(this, p.pinned.isNotEmpty()) }
+        jav.output.android.OutputHolder.start(this)   // the voice first: the brain connects to it
         BrainHolder.start(this)
         if (mic) VaHolder.start(this)
         DcmHolder.onAction = { refresh(it) }

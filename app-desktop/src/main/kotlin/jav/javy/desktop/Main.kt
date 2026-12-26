@@ -170,6 +170,18 @@ fun main(args: Array<String>) {
     scope.launch { vpu.logEvents.collect { log("vpu", it.level.name, it.message) } }
     val vpuServer = VpuServer(vpu).also { runCatching { it.start(vpuCfg.listenHost, vpuCfg.listenPort) }.onFailure { e -> log("vpu", "ERROR", "port ${vpuCfg.listenPort}: ${e.message}") } }
 
+    // ---- voice (Jav-Output): before the brain, which connects to it. Loads in the background (~1 s).
+    val outputFile = File(conf, "output.json")
+    val outputCfg = load(outputFile, jav.output.OutputConfig.serializer(), jav.output.OutputJson, File(root, "Jav-Output/output-config.json")) ?: jav.output.OutputConfig()
+    val output = jav.output.OutputEngine(outputCfg, jav.output.MissingTts("loading"), jav.output.JavaSoundSink()) { log("voice", "INFO", it) }
+    runCatching { jav.output.OutputServer(output) { log("voice", "INFO", it) }.start(outputCfg.listenHost, outputCfg.listenPort) }
+        .onFailure { e -> log("voice", "ERROR", "port ${outputCfg.listenPort}: ${e.message}") }
+    scope.launch(Dispatchers.IO) {
+        val tts = jav.output.SherpaTts.open(File(root, "Jav-Output/models/kokoro-int8-multi-lang-v1_0"), if (outputCfg.threads > 0) outputCfg.threads else 4) { log("voice", "INFO", it) }
+        runCatching { (tts as? jav.output.KokoroTts<*>)?.warm(jav.output.Voices.byId(outputCfg.voice)) }.onFailure { log("voice", "ERROR", "${it.message}") }
+        output.tts = tts
+    }
+
     // ---- brain
     val brainFile = File(conf, "brain.json")
     val brainModels = File(root, "Jav-Brain/models")
@@ -230,6 +242,7 @@ fun main(args: Array<String>) {
         override fun saveSettings(s: JavySettings) = save(settingsFile, JavySettings.serializer(), s)
         override fun saveVa(c: VaConfig) = save(vaFile, VaConfig.serializer(), c)
         override fun saveVpu(c: VpuConfig) = save(vpuFile, VpuConfig.serializer(), c)
+        override fun saveOutput(c: jav.output.OutputConfig) = save(outputFile, jav.output.OutputConfig.serializer(), c)
         override fun saveBrain(c: BrainConfig, restart: Boolean) {
             save(brainFile, BrainConfig.serializer(), c)
             if (!restart) { run.brain.config = c; return }
@@ -243,7 +256,7 @@ fun main(args: Array<String>) {
         override fun openSettings() { settingsOpen.value = true; settingsAsked.value++ }
         override fun quit() { Thread { Thread.sleep(2500); exitProcess(0) }.start() }
     }
-    val javy = Javy(settings, platform, MutableStateFlow(va), MutableStateFlow(vpu), brainFlow, MutableStateFlow(dcm))
+    val javy = Javy(settings, platform, MutableStateFlow(va), MutableStateFlow(vpu), brainFlow, MutableStateFlow(dcm), MutableStateFlow(output))
     va.start()
     dcm?.start()
     Runtime.getRuntime().addShutdownHook(Thread {
@@ -375,6 +388,24 @@ private fun About(javy: Javy) {
  * manager doesn't move, stack or focus it. It never takes focus by itself (a wake word doesn't steal your typing);
  * clicking into its type box does. It's exactly as tall as what it shows, so it blocks no clicks around it.
  */
+private const val OVERLAY_TITLE = "Javy overlay"
+
+/**
+ * Sets the overlay's X11 window type to NOTIFICATION and skip-taskbar/pager with xprop (AWT has no API for it), so
+ * window managers and tiling scripts leave it alone. Wayland-native windows aren't affected (no X11 ids there).
+ */
+private fun markAsOverlay() = Thread {
+    runCatching {
+        Thread.sleep(150)
+        val tree = ProcessBuilder("xwininfo", "-root", "-tree").redirectErrorStream(true).start().inputStream.bufferedReader().readText()
+        val ids = tree.lines().filter { "\"$OVERLAY_TITLE\"" in it }.mapNotNull { Regex("""^\s*(0x[0-9a-f]+)""").find(it)?.groupValues?.get(1) }
+        for (id in ids) {
+            ProcessBuilder("xprop", "-id", id, "-f", "_NET_WM_WINDOW_TYPE", "32a", "-set", "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_NOTIFICATION").start().waitFor()
+            ProcessBuilder("xprop", "-id", id, "-f", "_NET_WM_STATE", "32a", "-set", "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR,_NET_WM_STATE_SKIP_PAGER,_NET_WM_STATE_ABOVE").start().waitFor()
+        }
+    }
+}.apply { isDaemon = true }.start()
+
 /** True while a screenshot is taken: the overlay steps aside (owner: screenshots leave Jav out). */
 private val hiddenForShot = kotlinx.coroutines.flow.MutableStateFlow(false)
 
@@ -427,8 +458,16 @@ private fun Overlay(javy: Javy) {
                 isTransparent = true
                 isAlwaysOnTop = true
                 isAutoRequestFocus = false
-                title = "Javy"
+                title = OVERLAY_TITLE
                 setSize(widthDp, 220)
+                // AWT marks the POPUP override-redirect but still types it NORMAL, and tiling scripts tile NORMAL windows
+                // (owner: the float window affected the tiler). Retyped as a notification once it exists on X11.
+                addWindowListener(object : java.awt.event.WindowAdapter() {
+                    override fun windowOpened(e: java.awt.event.WindowEvent?) { markAsOverlay() }
+                })
+                addComponentListener(object : java.awt.event.ComponentAdapter() {
+                    override fun componentShown(e: java.awt.event.ComponentEvent?) { markAsOverlay() }
+                })
                 setLocation(bounds.x + bounds.width - widthDp - margin, bounds.y + margin)
             }
         },

@@ -514,6 +514,30 @@ private fun CustomizeScreen(javy: Javy, onBack: () -> Unit) = Screen("Customize"
         }
     }
 
+    // Jav's voice (owner: natural, fast, 3 male and 3 female). Picking one plays a short sample in it.
+    val out by javy.output.collectAsState()
+    out?.let { o ->
+        val oc by o.config.collectAsState()
+        val voiceScope = rememberCoroutineScope()
+        fun set(c: jav.output.OutputConfig) { o.updateConfig(c); javy.platform.saveOutput(c) }
+        Section("Voice") {
+            SwitchRow("Speak answers", if (oc.enabled) null else "Answers only show on screen", oc.enabled) { set(oc.copy(enabled = it)) }
+            for ((g, title) in listOf("female" to "Female", "male" to "Male")) {
+                Text(title, color = Color.White, fontSize = 16.sp)
+                Choice(jav.output.Voices.all.filter { it.gender == g }.map { it.id to "${it.name} · ${if (it.british) "UK" else "US"}" }, oc.voice) { id ->
+                    set(oc.copy(voice = id))
+                    voiceScope.launch {
+                        o.stop()
+                        o.say("Hi, I'm ${brain?.config?.name?.ifBlank { null } ?: "Jav"}. This is how I sound.", id)
+                    }
+                }
+            }
+            var speed by remember(oc.speed) { mutableStateOf(oc.speed) }
+            Text("Speed: ${(speed * 100).toInt()} %", color = Color.White, fontSize = 15.sp)
+            Slider(speed, { speed = it }, valueRange = 0.8f..1.3f, onValueChangeFinished = { set(oc.copy(speed = (speed * 20).toInt() / 20f)) })
+        }
+    }
+
     vaEngine?.let { e ->
         val va by e.config.collectAsState()
         Section("Wake words") {

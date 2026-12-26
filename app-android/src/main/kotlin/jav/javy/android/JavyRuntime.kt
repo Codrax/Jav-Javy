@@ -74,7 +74,8 @@ object JavyRuntime {
         }
         val prefs = ctx.getSharedPreferences("javy", Context.MODE_PRIVATE)
         val settings = prefs.getString("settings", null)?.let { runCatching { JavyJson.decodeFromString(JavySettings.serializer(), it) }.getOrNull() } ?: JavySettings()
-        return Javy(settings, AndroidPlatform(ctx), VaHolder.engine, VpuHolder.engine, BrainHolder.brain, MutableStateFlow(DcmHolder.engine(ctx)))
+        return Javy(settings, AndroidPlatform(ctx), VaHolder.engine, VpuHolder.engine, BrainHolder.brain, MutableStateFlow(DcmHolder.engine(ctx)),
+            jav.output.android.OutputHolder.engine)
             .also { javy = it }
     }
 }
@@ -83,6 +84,7 @@ object JavyRuntime {
 private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     override val kind = "android"
+    override fun saveOutput(c: jav.output.OutputConfig) = jav.output.android.OutputHolder.saveConfig(ctx, c)
     override val processors = listOf("auto", "npu", "cpu")
     override val brainLinked: StateFlow<Boolean?> = BrainHolder.linkFlow
         .flatMapLatest { l -> l?.engine?.linkState?.map { it.connected } ?: flowOf(null) }

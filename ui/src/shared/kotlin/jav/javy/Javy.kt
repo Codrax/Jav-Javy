@@ -37,6 +37,7 @@ interface JavyPlatform {
     fun saveSettings(s: JavySettings)
     fun saveVa(c: VaConfig)
     fun saveVpu(c: VpuConfig)
+    fun saveOutput(c: jav.output.OutputConfig) {}
     /** Where speech recognition may run ("auto", "npu", "cpu"); empty = no choice (the PC). */
     val vpuProcessors: List<String> get() = emptyList()
     /** Reloads speech recognition with its saved config (the processor changed). */
@@ -77,6 +78,8 @@ class Javy(
     val vpu: StateFlow<VpuEngine?>,
     val brain: StateFlow<Supervisor?>,
     val dcm: StateFlow<DcmEngine?>,
+    /** Jav's voice (Jav-Output). */
+    val output: StateFlow<jav.output.OutputEngine?> = kotlinx.coroutines.flow.MutableStateFlow(null),
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _settings = MutableStateFlow(initial)
@@ -161,6 +164,7 @@ class Javy(
         brain.value?.cancel()
         listenOnce = false
         scope.launch { va.value?.end() }
+        scope.launch { output.value?.stop() }
     }
 
     fun updateSettings(f: (JavySettings) -> JavySettings) {

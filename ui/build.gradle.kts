@@ -31,6 +31,7 @@ kotlin {
             api("jav.va:core")
             api("jav.vpu:core")
             api("jav.brain:core")
+            api("jav.output:core")
         }
         // The device module's engine (jav.dcm:core) is JVM/Android-only code, like the modules' native bindings:
         // one plain folder compiled into both targets (same trick as the modules' jvmShared folders).
