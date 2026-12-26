@@ -113,3 +113,6 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - PC popup (owner): no background; one soft black drifting shadow under the blob, the hint and the words (no text
   shadow), fading out at the window's edge; the answer and the type box are white cards (14 dp, shadow); the type box
   shows once the answer is done.
+- Interrupt also has "Add information". Spoken languages: a menu of ticks (VPU `language` list; the model changes
+  between base.en and multilingual, the VPU restarts). Wake referee input: `LastInput.kt` (PC, Wayland idle notifier
+  of its own: KDE has no GetSessionIdleTime) and `LastTouch.kt` (phone). PC popup: 24 dp around the shadow (440 dp wide).

@@ -32,6 +32,9 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.ui.draw.alpha
+import jav.vpu.languages
+import jav.vpu.modelFile
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -351,10 +354,14 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             SwitchRow("Faster finals", "Quicker, a bit less accurate", vpu.fastFinals) { on ->
                 val c = vpu.copy(fastFinals = on); e.updateConfig(c); javy.platform.saveVpu(c)
             }
-            var lang by remember(vpu) { mutableStateOf(vpu.language) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(lang, { lang = it }, Modifier.weight(1f), label = { Text("Language (en, ro, auto…)") }, singleLine = true)
-                SaveButton(lang != vpu.language) { val c = vpu.copy(language = lang.trim().lowercase().ifEmpty { "en" }); e.updateConfig(c); javy.platform.saveVpu(c) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Spoken languages", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                SpokenLanguages(vpu.languages) { ls ->
+                    val c = vpu.copy(language = ls.joinToString(","))
+                    val newModel = c.modelFile != vpu.modelFile
+                    e.updateConfig(c); javy.platform.saveVpu(c)
+                    if (newModel) javy.platform.restartVpu()   // English alone and the rest use different models
+                }
             }
         }
     }
@@ -397,7 +404,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
         }
         Section("Interrupt") {
             // Talking while Jav thinks, acts or speaks (owner): only after the wake word by default.
-            Choice(listOf("anytime" to "Anytime", "keyword" to "On keyword", "never" to "Never"), cfg.interrupt) { v ->
+            Choice(listOf("anytime" to "Anytime", "keyword" to "On keyword", "add" to "Add information", "never" to "Never"), cfg.interrupt) { v ->
                 javy.saveBrain(cfg.copy(interrupt = v), restart = false)
             }
         }
@@ -579,6 +586,34 @@ private fun LinkMark(label: String, ok: Boolean) {
         Spacer(Modifier.width(5.dp))
         Icon(if (ok) Icons.Filled.CheckCircle else CancelCircle, if (ok) "linked" else "not linked",
             tint = if (ok) Color(0xFFA3E635) else Color(0xFFEF4444), modifier = Modifier.size(17.dp))
+    }
+}
+
+/** Languages Whisper hears well, by the code it takes. */
+private val SPOKEN = listOf("en" to "English", "ro" to "Romanian", "es" to "Spanish", "fr" to "French", "de" to "German",
+    "it" to "Italian", "pt" to "Portuguese", "nl" to "Dutch", "pl" to "Polish", "hu" to "Hungarian", "uk" to "Ukrainian",
+    "ru" to "Russian", "tr" to "Turkish", "el" to "Greek", "ar" to "Arabic", "hi" to "Hindi", "zh" to "Chinese",
+    "ja" to "Japanese", "ko" to "Korean")
+
+/** Spoken languages (owner: a menu where you tick the ones Jav listens for). The last one can't be unticked. */
+@Composable
+private fun SpokenLanguages(selected: List<String>, onChange: (List<String>) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val on = selected.ifEmpty { listOf("en") }
+    Box {
+        OutlinedButton({ open = true }) {
+            Text(on.joinToString(", ") { c -> SPOKEN.firstOrNull { it.first == c }?.second ?: c.uppercase() }, color = Color.White, maxLines = 1)
+        }
+        DropdownMenu(open, { open = false }) {
+            SPOKEN.forEach { (code, name) ->
+                val ticked = code in on
+                DropdownMenuItem({ Text(name) }, {
+                    // stays open: tick several in a row
+                    if (!ticked) onChange(SPOKEN.map { it.first }.filter { it in on || it == code })
+                    else if (on.size > 1) onChange(on - code)
+                }, leadingIcon = { Icon(Icons.Filled.Check, null, Modifier.size(18.dp).alpha(if (ticked) 1f else 0f)) })
+            }
+        }
     }
 }
 

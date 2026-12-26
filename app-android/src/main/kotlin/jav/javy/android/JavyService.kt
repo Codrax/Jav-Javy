@@ -44,6 +44,7 @@ class JavyService : Service() {
         jav.javy.ProxyTrust.onPrompt = { p -> certNotification(this, p.pinned.isNotEmpty()) }
         jav.output.android.OutputHolder.start(this)   // the voice first: the brain connects to it
         BrainHolder.localDevice = { DcmHolder.engine(applicationContext) }   // offline: this phone as a device
+        BrainHolder.lastInput = { LastTouch.at(applicationContext) }   // the wake referee prefers the device in use
         BrainHolder.start(this)
         if (mic) VaHolder.start(this)
         DcmHolder.onAction = { refresh(it) }

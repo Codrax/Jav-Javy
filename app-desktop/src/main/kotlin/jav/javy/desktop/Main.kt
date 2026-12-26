@@ -82,6 +82,7 @@ import jav.va.desktop.JavaSoundAudioSource
 import jav.va.upgraded
 import jav.vpu.MissingSpeechToText
 import jav.vpu.VpuConfig
+import jav.vpu.modelFile
 import jav.vpu.VpuEngine
 import jav.vpu.VpuJson
 import jav.vpu.VpuServer
@@ -141,6 +142,7 @@ fun main(args: Array<String>) {
     if ("help" in opts) { println(USAGE.trimIndent()); return }
     opts["icons"]?.let { writeAndroidIcons(File(it)); return }
     if ("render-png" !in opts && !SingleInstance.claim(args)) { println("Javy is already running: passed it on."); return }
+    if ("render-png" !in opts) LastInput.start()   // for the wake referee: the device in use wins
     if ("quit" in opts) { println("Javy isn't running."); return }
     val root = File(opts["jav"] ?: "..").canonicalFile
     val xdg = File(System.getenv("XDG_CONFIG_HOME")?.ifBlank { null } ?: (System.getProperty("user.home") + "/.config"))
@@ -163,10 +165,13 @@ fun main(args: Array<String>) {
     val vpuFile = File(conf, "vpu.json")
     var vpuCfg = load(vpuFile, VpuConfig.serializer(), VpuJson, File(root, "Jav-VPU/vpu-config.json"))?.upgraded() ?: VpuConfig()
     if (vpuCfg.deviceId.isBlank()) vpuCfg = vpuCfg.copy(deviceId = host)
-    val whisper = File(vpuCfg.model).let { if (it.isAbsolute) it else File(root, "Jav-VPU/models/${vpuCfg.model}") }
-        .let { f -> if (!f.isFile && vpuCfg.model == jav.vpu.DEFAULT_MODEL) File(root, "Jav-VPU/models/${jav.vpu.OLD_DEFAULT_MODEL}").takeIf { it.isFile } ?: f else f }
+    // The model follows the spoken languages (English alone: base.en; anything else: the multilingual one).
+    fun whisperFile(c: VpuConfig) = File(c.modelFile).let { if (it.isAbsolute) it else File(root, "Jav-VPU/models/${c.modelFile}") }
+        .let { f -> if (!f.isFile && c.modelFile == jav.vpu.DEFAULT_MODEL) File(root, "Jav-VPU/models/${jav.vpu.OLD_DEFAULT_MODEL}").takeIf { it.isFile } ?: f else f }
+    var sttConfig = vpuCfg
     val sttLog = mutableListOf<String>()
     val stt = jav.vpu.IdleSpeechToText({
+        val whisper = whisperFile(sttConfig)
         if (whisper.isFile) WhisperSpeechToText.open(whisper.absolutePath) { sttLog += it } else MissingSpeechToText("model not found: $whisper")
     }, vpuCfg.unloadAfterMin * 60_000L, System::currentTimeMillis).also { it.load() }
     val vpu = VpuEngine(vpuCfg, stt, (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 8), System::currentTimeMillis)
@@ -204,7 +209,8 @@ fun main(args: Array<String>) {
                 c.unloadAfterMin * 60_000L, System::currentTimeMillis).also { kotlinx.coroutines.runBlocking { it.load() } }
         }
         // An unknown / changed proxy certificate: refused, and the owner asked (the warning window below).
-        return BrainRuntime.start(c, llm, conf, linkDir, startup, askTrust = jav.javy.ProxyTrust::ask, localDevice = { localDcm.get() })
+        return BrainRuntime.start(c, llm, conf, linkDir, startup, askTrust = jav.javy.ProxyTrust::ask, localDevice = { localDcm.get() },
+            lastInput = { LastInput.at() })
     }
     var run = startBrain(brainCfg)
     val brainFlow = MutableStateFlow<Supervisor?>(run.brain)
@@ -252,7 +258,11 @@ fun main(args: Array<String>) {
                 jav.javy.ProxyTrust::ask)
         override fun saveSettings(s: JavySettings) = save(settingsFile, JavySettings.serializer(), s)
         override fun saveVa(c: VaConfig) = save(vaFile, VaConfig.serializer(), c)
-        override fun saveVpu(c: VpuConfig) = save(vpuFile, VpuConfig.serializer(), c)
+        override fun saveVpu(c: VpuConfig) {
+            save(vpuFile, VpuConfig.serializer(), c)
+            // Other languages need the other model: the next transcription loads it.
+            if (c.modelFile != sttConfig.modelFile) { sttConfig = c; stt.close() }
+        }
         override fun saveOutput(c: jav.output.OutputConfig) = save(outputFile, jav.output.OutputConfig.serializer(), c)
         override fun saveBrain(c: BrainConfig, restart: Boolean) {
             save(brainFile, BrainConfig.serializer(), c)
@@ -290,8 +300,8 @@ fun main(args: Array<String>) {
             File(file).writeBytes(img.encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes); scene.close()
         }
         shot(out, 520, 860) { JavyApp(javy) }
-        shot(out.replace(".png", "-overlay.png"), 420, 640) {
-            Box(Modifier.width(420.dp).background(Color(0xFF5A6B7A)).padding(14.dp)) {
+        shot(out.replace(".png", "-overlay.png"), 440, 640) {
+            Box(Modifier.width(440.dp).background(Color(0xFF5A6B7A)).padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
                     JavyPanel(javy, blobTop = true, modifier = Modifier.fillMaxWidth(), blobSize = 120.dp, onDark = true, fill = false, floating = true, showInput = true)
                 }
@@ -464,7 +474,7 @@ private fun Overlay(javy: Javy) {
     val shown by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f,
         if (visible) androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f) else androidx.compose.animation.core.tween(180))
 
-    val widthDp = 420
+    val widthDp = 440   // 392 dp of content + room for the shadow
     val margin = 16
     val bounds = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
     Window(
@@ -496,7 +506,7 @@ private fun Overlay(javy: Javy) {
         val density = LocalDensity.current.density
         Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
             .onSizeChanged { sz -> val h = kotlin.math.ceil(sz.height / density).toInt().coerceAtLeast(40); if (window.height != h) window.setSize(widthDp, h) }
-            .hoverable(hover).padding(14.dp)) {   // room for the cards' shadows
+            .hoverable(hover).padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 14.dp)) {   // room for the shadows
             Column(Modifier.fillMaxWidth()
                 .graphicsLayer {
                     alpha = shown

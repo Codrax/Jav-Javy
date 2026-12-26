@@ -232,14 +232,14 @@ private fun ShadowBehind(content: @Composable () -> Unit) {
             val center = androidx.compose.ui.geometry.Offset(x, y)
             scale(scaleX = rx / ry, scaleY = 1f, pivot = center) {
                 drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(
-                    0f to Color.Black.copy(alpha = alpha), 0.55f to Color.Black.copy(alpha = alpha * 0.55f), 1f to Color.Transparent,
+                    0f to Color.Black.copy(alpha = alpha), 0.5f to Color.Black.copy(alpha = alpha * 0.55f),
+                    0.8f to Color.Black.copy(alpha = alpha * 0.15f), 1f to Color.Transparent,
                     center = center, radius = ry), radius = ry, center = center)
             }
         }
-        // As big as the popup allows (owner: big enough for the orb and all the text): it fades out right at the
-        // window's edge (the popup's 14 dp padding + this box's own), never cut off there.
-        val ext = 24.dp.toPx()
-        spot(w / 2, h / 2, w / 2 + ext, h / 2 + ext, 0.62f)
+        // As big as the popup allows (owner: big enough for the orb and all the text): it fades out just inside the
+        // window's edge (the popup leaves 24 dp at the sides, 38 dp at the top), never cut off there (owner: it was).
+        spot(w / 2, h / 2, w / 2 + 20.dp.toPx(), h / 2 + 24.dp.toPx(), 0.62f)
         spot(w * (0.5f + 0.08f * kotlin.math.sin(t)), h * (0.42f + 0.06f * kotlin.math.cos(t)), w * 0.38f, h * 0.4f, 0.28f)
         spot(w * (0.5f + 0.1f * kotlin.math.cos(t * 0.7f + 1f)), h * (0.68f + 0.05f * kotlin.math.sin(t * 1.3f)), w * 0.42f, h * 0.34f, 0.32f)
     }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) { content() }
