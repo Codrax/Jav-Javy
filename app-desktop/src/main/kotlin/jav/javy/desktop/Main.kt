@@ -303,7 +303,8 @@ fun main(args: Array<String>) {
     GlobalShortcuts.onTalk = { javy.wake() }
     GlobalShortcuts.onType = { typeRequests.value = System.currentTimeMillis() }
     if ("type" in opts) typeRequests.value = System.currentTimeMillis()
-    Thread { javy.settings.value.let { GlobalShortcuts.apply(it.shortcutTalk, it.shortcutType) } }.apply { isDaemon = true }.start()
+    javy.settings.value.let { if (it.shortcutTalk.isNotBlank() || it.shortcutType.isNotBlank())
+        Thread { Thread.sleep(3000); GlobalShortcuts.apply(it.shortcutTalk, it.shortcutType) }.apply { isDaemon = true }.start() }
     va.start()
     dcm?.start()
     Runtime.getRuntime().addShutdownHook(Thread {

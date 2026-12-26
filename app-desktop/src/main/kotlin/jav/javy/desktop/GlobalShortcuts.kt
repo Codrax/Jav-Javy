@@ -59,8 +59,10 @@ object GlobalShortcuts {
 
     // ---- KDE
 
+    // Its own connection (withShared(false)): the shared one, built at the same moment by the tray, left the tray
+    // with "this.dbus is null" and Javy fell back to the AWT tray.
     private fun kde(talk: String, type: String): String {
-        val c = conn ?: DBusConnectionBuilder.forSessionBus().build().also { conn = it }
+        val c = conn ?: DBusConnectionBuilder.forSessionBus().withShared(false).build().also { conn = it }
         val ga = c.getRemoteObject("org.kde.kglobalaccel", "/kglobalaccel", KGlobalAccel::class.java)
         val out = mutableListOf<String>()
         for ((id, friendly, keys) in listOf(Triple("talk", "Talk to Jav", talk), Triple("type", "Type to Jav", type))) {
