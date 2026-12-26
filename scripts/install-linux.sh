@@ -56,11 +56,15 @@ Terminal=false
 Categories=Utility;Accessibility;
 Keywords=Jav;voice;assistant;
 StartupWMClass=jav-javy-desktop-MainKt
-Actions=Talk;Quit;
+Actions=Talk;Type;Quit;
 
 [Desktop Action Talk]
 Name=Talk
 Exec="$target/bin/javy" --wake
+
+[Desktop Action Type]
+Name=Type
+Exec="$target/bin/javy" --type
 
 [Desktop Action Quit]
 Name=Quit
