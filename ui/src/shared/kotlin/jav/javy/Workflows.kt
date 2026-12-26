@@ -111,7 +111,7 @@ internal fun actionParams(action: String): List<String> {
  * server (Jav-Workflows) through the proxy with workflows.set.
  */
 @Composable
-internal fun WorkflowsScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Workflows", onBack) {
+internal fun WorkflowsScreen(javy: Javy, onBack: (() -> Unit)?, onRun: () -> Unit = {}) = Screen("Workflows", onBack) {
     val brain by javy.brain.collectAsState()
     val b = brain ?: run { Text(tr("Jav isn't running."), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp); return@Screen }
     val devices by b.devices.collectAsState()
@@ -125,14 +125,14 @@ internal fun WorkflowsScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Workfl
         return@Screen
     }
     var editing by remember { mutableStateOf<String?>(null) }   // null = the list, "" = a new one
-    if (editing == null) WorkflowList(javy, b, server.uuid) { editing = it }
+    if (editing == null) WorkflowList(javy, b, server.uuid, onRun) { editing = it }
     // Any device that offers something (owner: not only device control: other Javs, the servers) and this Jav itself
     // (its own actions: calculate, weather, wait…).
     else WorkflowEditor(b, server.uuid, editing!!, listOf(b.selfDevice()) + devices.filter { it.connected && it.capabilities.isNotEmpty() }) { editing = null }
 }
 
 @Composable
-private fun WorkflowList(javy: Javy, b: Supervisor, server: String, open: (String) -> Unit) {
+private fun WorkflowList(javy: Javy, b: Supervisor, server: String, onRun: () -> Unit, open: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var list by remember { mutableStateOf<List<Pair<String, Int>>?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -172,7 +172,7 @@ private fun WorkflowList(javy: Javy, b: Supervisor, server: String, open: (Strin
                     Text(if (steps == 1) tr("1 step") else tr("{0} steps", steps), color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
                 }
                 // Run: the same as saying it (the brain does the steps).
-                IconButton({ javy.send("Run workflow $name"); status = tr("Running {0}", name) }) { Icon(Icons.Filled.PlayArrow, tr("Run"), tint = Color.White) }
+                IconButton({ javy.send("Run workflow $name"); status = tr("Running {0}", name); onRun() }) { Icon(Icons.Filled.PlayArrow, tr("Run"), tint = Color.White) }
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, tr("More"), tint = Color.White.copy(alpha = 0.8f)) }
                     DropdownMenu(menu, { menu = false }, containerColor = CardBg) {

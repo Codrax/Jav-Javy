@@ -136,7 +136,8 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
                     }
                     Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
                     Page.CUSTOMIZE -> CustomizeScreen(javy, if (tabs) null else ({ go(if (settingsOnly) Page.SETTINGS else Page.HOME) }))
-                    Page.WORKFLOWS -> WorkflowsScreen(javy, if (tabs) null else ({ go(workflowsBack.takeIf { it != Page.WORKFLOWS } ?: Page.HOME) }))
+                    // The phone goes home to show the run (owner).
+                    Page.WORKFLOWS -> WorkflowsScreen(javy, if (tabs) null else ({ go(workflowsBack.takeIf { it != Page.WORKFLOWS } ?: Page.HOME) })) { if (tabs) go(Page.HOME) }
                 } }
             }
         }
