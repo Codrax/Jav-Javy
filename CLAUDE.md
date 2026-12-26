@@ -105,6 +105,7 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   in the image viewer (xdg-open / ACTION_VIEW). `Pictures` hooks are set per platform (decode, open).
 - Screenshots leave Jav out: DCM's `OwnWindows.hide` hides the PC overlay / makes AssistActivity transparent around a capture.
 - Free memory when idle: Never / 10 / 30 / 60 min, applies to both the brain's and the VPU's model at once.
+- Interrupt (owner): Anytime / On keyword (default) / Never, the brain's `interrupt`, applied without a restart.
 - Overlay on wake (owner): shows over the lock screen and a voice wake turns the screen on (the phone stays locked;
   settings and other apps still ask for the unlock). If showSession doesn't bring it up within 1.5 s (it reports
   success even when nothing shows, e.g. while Android rebinds the assistant after an update), Javy opens it directly

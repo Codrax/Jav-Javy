@@ -395,6 +395,13 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 javy.saveBrain(cfg.copy(model = cfg.model.copy(processor = processor)), restart = true)
             }
         }
+        Section("Interrupt") {
+            // Talking while Jav thinks, acts or speaks (owner): only after the wake word by default.
+            Choice(listOf("anytime" to "Anytime", "keyword" to "On keyword", "never" to "Never"), cfg.interrupt) { v ->
+                b.config = b.config.copy(interrupt = v)
+                javy.saveBrain(cfg.copy(interrupt = v), restart = false)
+            }
+        }
         Section("Free memory when idle") {
             // Speech recognition and the brain's model are freed after this long unused; the wake word keeps listening
             // and the next request loads them again (a few seconds). Owner's option, for RAM / battery.
