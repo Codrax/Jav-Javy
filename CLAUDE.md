@@ -89,3 +89,6 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Phone status bar and navigation bar use the app background (JavyBackground). Choice rows scroll sideways.
 - Settings texts: short, no hand-holding (owner).
 - Speech recognition has its own processor dropdown on the phone (auto / npu / cpu), apart from the brain's.
+- One Javy on the PC, for real: SingleInstance takes a lock file first thing (before the models load). Two Javys
+  started in the same second both ran (owner's `:app-desktop:run` + a restart), two voice activations fed one VPU,
+  every request was handled twice and the owner's brother got called four times.

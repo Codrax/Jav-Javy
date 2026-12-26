@@ -137,7 +137,7 @@ fun main(args: Array<String>) {
     val opts = parseArgs(args)
     if ("help" in opts) { println(USAGE.trimIndent()); return }
     opts["icons"]?.let { writeAndroidIcons(File(it)); return }
-    if ("render-png" !in opts && SingleInstance.forward(args)) { println("Javy is already running: passed it on."); return }
+    if ("render-png" !in opts && !SingleInstance.claim(args)) { println("Javy is already running: passed it on."); return }
     if ("quit" in opts) { println("Javy isn't running."); return }
     val root = File(opts["jav"] ?: "..").canonicalFile
     val xdg = File(System.getenv("XDG_CONFIG_HOME")?.ifBlank { null } ?: (System.getProperty("user.home") + "/.config"))
@@ -278,7 +278,7 @@ fun main(args: Array<String>) {
     }
 
     // Later starts of Javy hand their options to this one.
-    SingleInstance.serve { a ->
+    SingleInstance.ready { a ->
         val o = parseArgs(a)
         when {
             "quit" in o -> exitProcess(0)
