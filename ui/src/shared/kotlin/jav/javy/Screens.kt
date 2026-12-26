@@ -259,7 +259,9 @@ private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomi
                     IconButton(onSettings) { Icon(Icons.Filled.Settings, tr("Settings"), tint = Color.White.copy(alpha = 0.8f)) }
                 } else Spacer(Modifier.width(12.dp))
             }
-            JavyPanel(javy, blobTop, Modifier.weight(1f).fillMaxWidth().padding(top = if (blobTop) 12.dp else 0.dp), blobSize = 240.dp)
+            // The phone's home always has the type box (owner: the switch is for the overlay).
+            JavyPanel(javy, blobTop, Modifier.weight(1f).fillMaxWidth().padding(top = if (blobTop) 12.dp else 0.dp), blobSize = 240.dp,
+                showInput = if (javy.platform.kind == "android") true else null)
         }
     }
 }
@@ -408,7 +410,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             javy.updateSettings { it.copy(wakeSound = id) }
             runCatching { javy.platform.playChime(id) }
         }
-        SwitchRow("Enable typing box", null, s.typeBoxOn(javy.platform.kind)) { on ->
+        SwitchRow("Enable typing box", if (javy.platform.kind == "android") tr("In the overlay") else null, s.typeBoxOn(javy.platform.kind)) { on ->
             javy.updateSettings { it.copy(typeBox = on) }
         }
         if (javy.platform.kind == "android") SwitchRow("Open on wake word", null, s.openOnWake) { on ->

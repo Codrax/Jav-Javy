@@ -319,6 +319,7 @@ internal val German: Map<String, String> = mapOf(
     "Added to GNOME's keyboard shortcuts" to "Zu den GNOME-Tastenkürzeln hinzugefügt",
     "Import" to "Importieren",
     "Imported {0}" to "Importiert: {0}",
+    "In the overlay" to "Im Overlay",
 )
 
 internal val Spanish: Map<String, String> = mapOf(
@@ -638,6 +639,7 @@ internal val Spanish: Map<String, String> = mapOf(
     "Added to GNOME's keyboard shortcuts" to "Añadido a los atajos de GNOME",
     "Import" to "Importar",
     "Imported {0}" to "Importado: {0}",
+    "In the overlay" to "En la superposición",
 )
 
 internal val French: Map<String, String> = mapOf(
@@ -957,6 +959,7 @@ internal val French: Map<String, String> = mapOf(
     "Added to GNOME's keyboard shortcuts" to "Ajouté aux raccourcis de GNOME",
     "Import" to "Importer",
     "Imported {0}" to "Importé : {0}",
+    "In the overlay" to "Dans la superposition",
 )
 
 internal val Italian: Map<String, String> = mapOf(
@@ -1276,6 +1279,7 @@ internal val Italian: Map<String, String> = mapOf(
     "Added to GNOME's keyboard shortcuts" to "Aggiunta alle scorciatoie di GNOME",
     "Import" to "Importa",
     "Imported {0}" to "Importato: {0}",
+    "In the overlay" to "Nella sovrapposizione",
 )
 
 internal val Portuguese: Map<String, String> = mapOf(
@@ -1595,4 +1599,5 @@ internal val Portuguese: Map<String, String> = mapOf(
     "Added to GNOME's keyboard shortcuts" to "Adicionado aos atalhos do GNOME",
     "Import" to "Importar",
     "Imported {0}" to "Importado: {0}",
+    "In the overlay" to "Na sobreposição",
 )

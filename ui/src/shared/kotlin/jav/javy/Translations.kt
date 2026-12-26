@@ -313,4 +313,5 @@ internal val Romanian: Map<String, String> = mapOf(
     "Added to GNOME's keyboard shortcuts" to "Adăugat la scurtăturile GNOME",
     "Import" to "Importă",
     "Imported {0}" to "Importat: {0}",
+    "In the overlay" to "În suprapunere",
 )
