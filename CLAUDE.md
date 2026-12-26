@@ -13,8 +13,8 @@ one app (owner's call, option A: bundle, not install-and-configure). Android and
   as the separate apps. So Javy and the standalone apps can't run at the same time on one device (ports, mic).
 - Device identities: phone = app storage (copied from the standalone apps on first install); PC = the brain's link in
   `~/.config/jav-brain`, device control in Javy's own `~/.config/javy/dcm/` (owner: the standalone Jav-DCM keeps
-  `~/.config/jav-dcm/dcm.conf` for devices without Javy: the desktop DCM is a CLI, UI only on Android). Javy never touches
-  `~/.config/jav-dcm`; its device control has its own identity, registered by Save & connect (the password popup). It
+  its dcm.conf in the folder it runs from, for devices without Javy: the desktop DCM is a CLI, UI only on Android). Javy
+  never touches the CLI's files; its device control has its own identity, registered by Save & connect (the password popup). It
   always dials the brain's proxy (a stale
   `proxy_host` typo once kept it off the proxy while it looked like it worked: actions ran in-process).
 
