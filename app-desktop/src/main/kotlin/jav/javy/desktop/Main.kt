@@ -143,10 +143,16 @@ fun main(args: Array<String>) {
     val opts = parseArgs(args)
     if ("help" in opts) { println(USAGE.trimIndent()); return }
     opts["icons"]?.let { writeAndroidIcons(File(it)); return }
+    opts["icon"]?.let { javax.imageio.ImageIO.write(blobImage(true, 512), "png", File(it)); return }   // the desktop entry's icon
     if ("render-png" !in opts && !SingleInstance.claim(args)) { println("Javy is already running: passed it on."); return }
     if ("render-png" !in opts) LastInput.start()   // for the wake referee: the device in use wins
     if ("quit" in opts) { println("Javy isn't running."); return }
-    val root = File(opts["jav"] ?: "..").canonicalFile
+    // Installed (owner: ~/Documents/Apps/Javy, scripts/install-linux.sh): <install>/data holds Jav-*/models like the repos
+    // do, beside the app (<install>/lib/app/resources = the resources folder), so updating the app keeps the models.
+    // `run` also gets a resources folder, without a data folder next to it: then the repos are used.
+    val installed = System.getProperty("compose.application.resources.dir")?.let { File(it, "../../../data").canonicalFile }
+        ?.takeIf { File(it, "Jav-VPU/models").isDirectory }
+    val root = (opts["jav"]?.let(::File) ?: installed ?: File("..")).canonicalFile
     val xdg = File(System.getenv("XDG_CONFIG_HOME")?.ifBlank { null } ?: (System.getProperty("user.home") + "/.config"))
     val conf = File(opts["config-dir"] ?: File(xdg, "javy").path).apply { mkdirs() }
     val host = runCatching { InetAddress.getLocalHost().hostName }.getOrDefault("desktop")

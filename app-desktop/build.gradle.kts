@@ -30,15 +30,28 @@ val buildNative by tasks.registering {
     dependsOn(gradle.includedBuild("Jav-Brain").task(":app-desktop:buildNative"))
 }
 
+// The installed app (createDistributable) carries the two native libraries in its resources folder ($APPDIR/resources);
+// the models are put next to them at install time (scripts/install-linux.sh), not built in.
+val nativeResources = layout.buildDirectory.dir("app-resources")
+val copyNativeResources by tasks.registering(Copy::class) {
+    dependsOn(buildNative)
+    from(nativeDirs.map { File(it) }) { include("libjavwhisper.so", "libjavllama.so") }
+    into(nativeResources.map { it.dir("linux-x64") })
+}
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(copyNativeResources) }
+
 compose.desktop {
     application {
         mainClass = "jav.javy.desktop.MainKt"
-        jvmArgs += listOf("-Djava.library.path=${nativeDirs.joinToString(File.pathSeparator)}", "-Xmx3g")
+        jvmArgs += listOf("-Djava.library.path=${(nativeDirs + "\$APPDIR/resources").joinToString(File.pathSeparator)}", "-Xmx3g")
         nativeDistributions {
-            targetFormats(TargetFormat.Deb, TargetFormat.Msi)
+            appResourcesRootDir.set(nativeResources)
+            targetFormats(TargetFormat.Deb)   // Windows skipped for now (owner)
             packageName = "javy"
             packageVersion = "0.1.0"
-            modules("java.management", "jdk.management", "java.desktop")
+            // suggestRuntimeModules + what jdeps misses (TLS curves, reflection, the HTTP client).
+            modules("java.management", "jdk.management", "java.desktop", "java.instrument", "java.sql", "jdk.security.auth",
+                "jdk.unsupported", "jdk.crypto.ec", "java.net.http", "java.naming", "jdk.zipfs")
         }
     }
 }
