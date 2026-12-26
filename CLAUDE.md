@@ -33,7 +33,7 @@ app-desktop/   One process with all four modules, no main window (owner's call).
                X11/XWayland), so no frame, no taskbar / Alt+Tab entry, never focused by itself, exactly as tall as its
                content. Settings window (Settings with Customize one tap away) only on --settings, tray → Settings, or
                "Jav, open your settings" (the brain's app.settings). Tray: click = talk, double click = listening on/off (TrayClicks); menu = Talk, Settings,
-               About, Quit. Icon: a green-pink blob, dark with a red slash when not listening (drawn in code: blobImage).
+               About, Quit. Icon: a mic filled with colour waves on white, grey with a red slash when not listening (MicIcon.kt).
                The tray is a native StatusNotifierItem + dbusmenu over D-Bus (SniTray.kt, dbus-java): AWT's XEmbed tray
                only reaches KDE through xembedsniproxy (white background, menu never opens). AWT tray on Windows.
                One Javy per user (SingleInstance.kt, a Unix socket in XDG_RUNTIME_DIR): a second start hands over its
@@ -75,7 +75,9 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Phone: "Open on wake word" (default on) brings up AssistActivity when Jav wakes, through
   VoiceInteractionService.showSession (only the default assistant may open a screen from the background). The overlay
   animates itself (scrim fade, theme-colour glow, panel springs up; reversed on close; system animation off).
-- Launcher icon: the same blob, generated: `app-desktop --icons app-android/src/main/res` (adaptive + monochrome).
+- App icon (owner's pick after several rounds): a microphone whose head holds layered colour waves (blue, teal,
+  coral, violet, pink) on white; MicIcon.kt draws it for the tray, the PC windows and, generated with
+  `app-desktop --icons app-android/src/main/res`, the launcher (adaptive: white background + mic + monochrome).
 - Default assistant: Android's role prompt where allowed, else its "Digital assistant app" settings. The session
   opens AssistActivity and hides itself.
 - Wake sounds (owner: too loud, more muffled; a picker): Crystal (the first one), Bells (default), Kalimba, Bloom,

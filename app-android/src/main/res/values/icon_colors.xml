@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="javy_icon_background">#FF120F1C</color>
+    <color name="javy_icon_background">#FFFFFFFF</color>
 </resources>
