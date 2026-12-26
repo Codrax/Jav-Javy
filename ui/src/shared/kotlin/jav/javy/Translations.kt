@@ -244,4 +244,6 @@ internal val Romanian: Map<String, String> = mapOf(
     "online" to "online",
     "offline" to "offline",
     "this device" to "acest dispozitiv",
+    "No capabilities" to "Nicio capabilitate",
+    "Capabilities show when it's online" to "Capabilitățile apar când e online",
 )

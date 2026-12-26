@@ -174,6 +174,10 @@ private fun ClientRow(c: ProxyClient, own: String?, enabled: Boolean, onRemove: 
                 c.uuid.take(8),
             ).joinToString(" · ")
             Text(sub, color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp, maxLines = 1)
+            // What it offers (owner): the capabilities it announced; the proxy only knows them while it's online.
+            Text(if (c.capabilities.isNotEmpty()) c.capabilities.sorted().joinToString(", ")
+                 else tr(if (c.connected) "No capabilities" else "Capabilities show when it's online"),
+                color = Color.White.copy(alpha = if (c.capabilities.isNotEmpty()) 0.75f else 0.4f), fontSize = 12.sp, lineHeight = 16.sp)
         }
         IconButton(onRemove, enabled = enabled) { Icon(Icons.Filled.Delete, tr("Remove"), tint = Color.White.copy(alpha = if (enabled) 0.8f else 0.3f)) }
     }

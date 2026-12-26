@@ -250,6 +250,8 @@ internal val German: Map<String, String> = mapOf(
     "online" to "online",
     "offline" to "offline",
     "this device" to "dieses Gerät",
+    "No capabilities" to "Keine Fähigkeiten",
+    "Capabilities show when it's online" to "Fähigkeiten erscheinen, sobald es online ist",
 )
 
 internal val Spanish: Map<String, String> = mapOf(
@@ -500,6 +502,8 @@ internal val Spanish: Map<String, String> = mapOf(
     "online" to "en línea",
     "offline" to "sin conexión",
     "this device" to "este dispositivo",
+    "No capabilities" to "Sin capacidades",
+    "Capabilities show when it's online" to "Las capacidades aparecen cuando está en línea",
 )
 
 internal val French: Map<String, String> = mapOf(
@@ -750,6 +754,8 @@ internal val French: Map<String, String> = mapOf(
     "online" to "en ligne",
     "offline" to "hors ligne",
     "this device" to "cet appareil",
+    "No capabilities" to "Aucune capacité",
+    "Capabilities show when it's online" to "Les capacités s'affichent quand il est en ligne",
 )
 
 internal val Italian: Map<String, String> = mapOf(
@@ -1000,6 +1006,8 @@ internal val Italian: Map<String, String> = mapOf(
     "online" to "online",
     "offline" to "offline",
     "this device" to "questo dispositivo",
+    "No capabilities" to "Nessuna funzionalità",
+    "Capabilities show when it's online" to "Le funzionalità appaiono quando è online",
 )
 
 internal val Portuguese: Map<String, String> = mapOf(
@@ -1250,4 +1258,6 @@ internal val Portuguese: Map<String, String> = mapOf(
     "online" to "online",
     "offline" to "offline",
     "this device" to "este dispositivo",
+    "No capabilities" to "Sem capacidades",
+    "Capabilities show when it's online" to "As capacidades aparecem quando está online",
 )
