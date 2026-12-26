@@ -44,11 +44,12 @@ object GlobalShortcuts {
     private var conn: DBusConnection? = null
     private var listening = false
 
-    /** Registers [talk] and [type] (empty = none); returns what to show. */
-    @Synchronized fun apply(talk: String, type: String): String {
+    /** Registers [talk] and [type] (empty = none set in Javy; on KDE then whatever KDE's settings give it, unless it's in
+     *  [cleared]: the owner pressed Clear); returns what to show. */
+    @Synchronized fun apply(talk: String, type: String, cleared: Set<String> = emptySet()): String {
         val r = runCatching {
             when (desktop) {
-                "kde" -> kde(talk, type)
+                "kde" -> kde(talk, type, cleared)
                 "gnome" -> gnome(talk, type)
                 else -> if (talk.isBlank() && type.isBlank()) "" else "Shortcuts work on KDE and GNOME; set one in your desktop's settings to run: ${launcher()} --wake"
             }
@@ -61,15 +62,20 @@ object GlobalShortcuts {
 
     // Its own connection (withShared(false)): the shared one, built at the same moment by the tray, left the tray
     // with "this.dbus is null" and Javy fell back to the AWT tray.
-    private fun kde(talk: String, type: String): String {
+    private fun kde(talk: String, type: String, cleared: Set<String>): String {
         val c = conn ?: DBusConnectionBuilder.forSessionBus().withShared(false).build().also { conn = it }
         val ga = c.getRemoteObject("org.kde.kglobalaccel", "/kglobalaccel", KGlobalAccel::class.java)
         val out = mutableListOf<String>()
         for ((id, friendly, keys) in listOf(Triple("talk", "Talk to Jav", talk), Triple("type", "Type to Jav", type))) {
             val actionId = listOf("javy", id, "Javy", friendly)
-            if (keys.isBlank()) { runCatching { ga.unRegister(actionId) }; continue }
-            val code = qtKey(keys) ?: run { out += "\"$keys\" isn't a key KDE knows"; null } ?: continue
+            // Both always registered (owner: KDE's settings only listed Talk), so either can be set there too.
             ga.doRegister(actionId)
+            if (keys.isBlank()) {
+                // SetPresent alone keeps the key KDE has saved for it (set in KDE's settings); Clear forces none.
+                ga.setShortcut(actionId, emptyList(), UInt32(if (id in cleared) 6 else 2))
+                continue
+            }
+            val code = qtKey(keys) ?: run { out += "\"$keys\" isn't a key KDE knows"; null } ?: continue
             // SetPresent (2) | NoAutoloading (4): this is the shortcut, and Javy is here to handle it.
             val got = ga.setShortcut(actionId, listOf(code), UInt32(6))
             if (got.firstOrNull() != code) out += "$keys is taken by another shortcut"

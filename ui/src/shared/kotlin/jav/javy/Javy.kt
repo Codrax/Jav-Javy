@@ -169,6 +169,10 @@ class Javy(
         }
     }
 
+    /** Jav is listening, thinking, answering or speaking: what a second press of the Talk shortcut cancels. */
+    val busy: Boolean get() = phase.value == Phase.LISTENING || phase.value == Phase.THINKING ||
+        turns.value.shown().firstOrNull()?.let { !it.finished } == true || output.value?.speaking?.value == true
+
     /** The owner closed Jav: stop listening, and stop the request being worked on (owner's call). */
     fun cancel() {
         brain.value?.cancel()

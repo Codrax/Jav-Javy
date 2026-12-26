@@ -300,10 +300,12 @@ fun main(args: Array<String>) {
     val javy = Javy(settings, platform, MutableStateFlow(va), MutableStateFlow(vpu), brainFlow, MutableStateFlow(dcm), MutableStateFlow(output))
     javyRef = javy
     // Global shortcuts (owner): talk = like the wake word, type = the type box.
-    GlobalShortcuts.onTalk = { javy.wake() }
+    // Talk toggles (owner): while Jav listens, works or speaks, it cancels, like closing the overlay yourself.
+    GlobalShortcuts.onTalk = { if (javy.busy) javy.cancel() else javy.wake() }
     GlobalShortcuts.onType = { typeRequests.value = System.currentTimeMillis() }
     if ("type" in opts) typeRequests.value = System.currentTimeMillis()
-    javy.settings.value.let { if (it.shortcutTalk.isNotBlank() || it.shortcutType.isNotBlank())
+    // KDE: always (both actions listed in its settings, presses of keys set there reach Javy); elsewhere only when set.
+    javy.settings.value.let { if (GlobalShortcuts.desktop == "kde" || it.shortcutTalk.isNotBlank() || it.shortcutType.isNotBlank())
         Thread { Thread.sleep(3000); GlobalShortcuts.apply(it.shortcutTalk, it.shortcutType) }.apply { isDaemon = true }.start() }
     va.start()
     dcm?.start()

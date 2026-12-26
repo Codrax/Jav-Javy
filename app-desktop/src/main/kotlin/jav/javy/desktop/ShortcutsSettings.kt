@@ -48,7 +48,7 @@ internal fun ShortcutsSection(javy: Javy) {
     fun set(which: String, keys: String) {
         javy.updateSettings { if (which == "talk") it.copy(shortcutTalk = keys) else it.copy(shortcutType = keys) }
         val n = javy.settings.value
-        Thread { GlobalShortcuts.apply(n.shortcutTalk, n.shortcutType) }.apply { isDaemon = true }.start()
+        Thread { GlobalShortcuts.apply(n.shortcutTalk, n.shortcutType, if (keys.isEmpty()) setOf(which) else emptySet()) }.apply { isDaemon = true }.start()
     }
     Section("Shortcuts") {
         if (GlobalShortcuts.desktop.isEmpty())

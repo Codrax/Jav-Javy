@@ -165,7 +165,9 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Global shortcuts (owner: PC, Settings → Shortcuts, Talk and Type, none by default; `GlobalShortcuts.kt`, `ShortcutsSettings.kt`):
   KDE = KGlobalAccel over D-Bus (component "javy", setShortcut flags SetPresent|NoAutoloading, presses come back as
   globalShortcutPressed); GNOME = custom keybindings via gsettings running `javy --wake` / `javy --type` (untested). Type
-  opens the typing box under the popup (`typeRequests`). Start the installed PC Javy from the user's session (app menu,
+  opens the typing box under the popup (`typeRequests`). Both actions always registered on KDE (owner: its settings
+  listed only Talk); one empty in Javy keeps the key KDE's settings give it (SetPresent without NoAutoloading), Clear
+  forces none. Talk toggles: while Jav listens, works or speaks (`Javy.busy`) it cancels. Start the installed PC Javy from the user's session (app menu,
   or `systemd-run --user`), not from a tool's shell: started from Claude's shell it got that environment and the type box
   closed at once.
 - Allow buttons: `SpecialAccess.requestFor` asks for that capability's own permissions; denied twice → app info.
