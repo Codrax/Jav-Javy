@@ -37,9 +37,15 @@ android {
     }
 
     buildTypes {
+        // Owner: the debug build is its own app (com.codrutsoft.jav.javy.debug, "Javy (debug)"), installable beside the release.
+        debug {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "Javy (debug)"
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            manifestPlaceholders["appLabel"] = "Javy"
         }
     }
 
@@ -80,6 +86,8 @@ dependencies {
 val pushModel by tasks.registering(Exec::class) {
     group = "install"
     val model = "llm/Qwen3.5-2B-Q4_0.gguf"
-    val dest = "/sdcard/Android/data/com.codrutsoft.jav.javy/files/models/$model"
+    // The debug app's folder; -Prelease for the release app's.
+    val pkg = "com.codrutsoft.jav.javy" + if (project.hasProperty("release")) "" else ".debug"
+    val dest = "/sdcard/Android/data/$pkg/files/models/$model"
     commandLine("sh", "-c", "adb shell mkdir -p ${dest.substringBeforeLast('/')} && adb push ${rootProject.file("../Jav-Brain/models/$model").absolutePath} $dest")
 }
