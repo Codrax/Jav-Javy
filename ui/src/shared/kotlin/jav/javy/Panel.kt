@@ -125,8 +125,11 @@ fun JavyPanel(
     val live by javy.live.collectAsState()
     val va by javy.vaSnapshot.collectAsState()
     val wokeAt by javy.wokeAt.collectAsState()
-    // A new wake clears the screen: only turns from after it.
-    val turn = turns.shown().firstOrNull()?.takeIf { it.startedAt >= wokeAt }
+    // A new wake clears the screen, except for the request still going on (Interrupt "Add information": the owner adds
+    // to it, its steps stay).
+    val brainNow by javy.brain.collectAsState()
+    val active by (brainNow?.activeTurn ?: remember { kotlinx.coroutines.flow.MutableStateFlow<Long?>(null) }).collectAsState()
+    val turn = turns.shown().firstOrNull()?.takeIf { it.startedAt >= wokeAt || it.id == active }
     // Live words: what the VPU hears right now, until the turn for it exists.
     val liveText = live?.takeIf { it.type == "live" && !it.text.isNullOrBlank() && (turn == null || (it.timestamp > turn.startedAt)) }?.text
     val now = remember(turns, va.now) { va.now.takeIf { it > 0 } ?: 0L }
