@@ -391,7 +391,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 Text("Processor", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 Dropdown(javy.platform.processors, processor) { processor = it }
             }
-            SaveButton(processor != cfg.model.processor, "Save and reload") {
+            SaveButton(processor != cfg.model.processor, "Save & reload") {
                 javy.saveBrain(cfg.copy(model = cfg.model.copy(processor = processor)), restart = true)
             }
         }
@@ -440,12 +440,19 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Address (https://host:7720 or https://name)") }, singleLine = true)
             OutlinedTextField(pw, { pw = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
             OutlinedTextField(pin, { pin = it }, Modifier.fillMaxWidth(), label = { Text("Certificate fingerprint (optional)") }, singleLine = true)
-            SaveButton(url != cfg.capUrl || pw != cfg.capPassword || pin != cfg.capFingerprint, "Save and reconnect") {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Also enabled while the link is down (owner): retry without editing a field.
+            SaveButton(url != cfg.capUrl || pw != cfg.capPassword || pin != cfg.capFingerprint ||
+                (url.isNotBlank() && !restarting && (linked != true || (dcm != null && dcmLink?.connected != true))), "Save & connect") {
                 javy.saveBrain(cfg.copy(capUrl = url.trim(), capPassword = pw, capFingerprint = pin.trim()), restart = true)
                 // Device control links to the same proxy.
                 runCatching { URI(url.trim()) }.getOrNull()?.let { u ->
-                    dcm?.let { d -> d.updateConfig(d.config.value.copy(proxyHost = u.host.orEmpty(), proxyPort = jav.brain.proxyPortOf(u))) }
+                    dcm?.let { d ->
+                        val c = d.config.value.copy(proxyHost = u.host.orEmpty(), proxyPort = jav.brain.proxyPortOf(u))
+                        if (c == d.config.value) { d.stop(); d.start() } else d.updateConfig(c)   // unchanged: dial again (retry)
+                    }
                 }
+            }
             }
         }
         // Proxy Offload (owner): this Jav's thinking runs on another Jav's model, through the proxy (hearing, actions and
