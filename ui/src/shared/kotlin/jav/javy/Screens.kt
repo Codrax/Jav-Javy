@@ -858,29 +858,6 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Customi
     val vaEngine by javy.va.collectAsState()
     val snap by javy.vaSnapshot.collectAsState()
 
-    // Wake chime … Blob position (owner: they belong in Customize, not Settings).
-    // No Listening switch here (owner: the pill, the tile and the tray have it).
-    Section("Javy") {
-        SwitchRow("Wake chime", null, s.chime) { on ->
-            javy.updateSettings { it.copy(chime = on) }
-            if (on) runCatching { javy.platform.playChime(s.wakeSound) }
-        }
-        if (s.chime) Choice(Chime.sounds, s.wakeSound) { id ->
-            javy.updateSettings { it.copy(wakeSound = id) }
-            runCatching { javy.platform.playChime(id) }
-        }
-        SwitchRow("Enable typing box", if (javy.platform.kind == "android") tr("In the overlay") else null, s.typeBoxOn(javy.platform.kind)) { on ->
-            javy.updateSettings { it.copy(typeBox = on) }
-        }
-        if (javy.platform.kind == "android") SwitchRow("Open on wake word", null, s.openOnWake) { on ->
-            javy.updateSettings { it.copy(openOnWake = on) }
-        }
-        if (javy.platform.kind == "android") Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Blob position"), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            Choice(listOf("bottom" to "Bottom", "top" to "Top"), s.blobPosition) { p -> javy.updateSettings { it.copy(blobPosition = p) } }
-        }
-    }
-
     Section("Colour") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             Blob(0.35f, Phase.IDLE, s.themeColor.asColor(), Modifier.size(150.dp))
@@ -933,6 +910,29 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Customi
             var speed by remember(oc.speed) { mutableStateOf(oc.speed) }
             Text(tr("Speed: {0} %", (speed * 100).toInt()), color = Color.White, fontSize = 15.sp)
             Slider(speed, { speed = it }, valueRange = 0.8f..1.3f, onValueChangeFinished = { set(oc.copy(speed = (speed * 20).toInt() / 20f)) })
+        }
+    }
+
+    // Wake chime … Blob position (owner: they belong in Customize, after Colour, Identity and Voice).
+    // No Listening switch here (owner: the pill, the tile and the tray have it).
+    Section("Javy") {
+        SwitchRow("Wake chime", null, s.chime) { on ->
+            javy.updateSettings { it.copy(chime = on) }
+            if (on) runCatching { javy.platform.playChime(s.wakeSound) }
+        }
+        if (s.chime) Choice(Chime.sounds, s.wakeSound) { id ->
+            javy.updateSettings { it.copy(wakeSound = id) }
+            runCatching { javy.platform.playChime(id) }
+        }
+        SwitchRow("Enable typing box", if (javy.platform.kind == "android") tr("In the overlay") else null, s.typeBoxOn(javy.platform.kind)) { on ->
+            javy.updateSettings { it.copy(typeBox = on) }
+        }
+        if (javy.platform.kind == "android") SwitchRow("Open on wake word", null, s.openOnWake) { on ->
+            javy.updateSettings { it.copy(openOnWake = on) }
+        }
+        if (javy.platform.kind == "android") Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Blob position"), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Choice(listOf("bottom" to "Bottom", "top" to "Top"), s.blobPosition) { p -> javy.updateSettings { it.copy(blobPosition = p) } }
         }
     }
 
