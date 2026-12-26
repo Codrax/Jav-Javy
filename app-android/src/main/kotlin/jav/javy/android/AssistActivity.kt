@@ -53,8 +53,25 @@ import kotlinx.coroutines.launch
 class AssistActivity : ComponentActivity() {
     private var closeRequest: (() -> Unit)? = null
 
+    companion object {
+        const val EXTRA_FROM_WAKE = "fromWake"
+        @Volatile var current: java.lang.ref.WeakReference<AssistActivity>? = null
+
+        /** Screenshots leave the assistant panel out (owner): it turns invisible for the moment of the shot. */
+        fun hideForScreenshots() {
+            jav.dcm.OwnWindows.hide = hide@{
+                val a = current?.get()?.takeIf { !it.isFinishing } ?: return@hide {}
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { a.window.decorView.alpha = 0f }
+                kotlinx.coroutines.delay(250)
+                val restore: suspend () -> Unit = { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { a.window.decorView.alpha = 1f } }
+                restore
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        current = java.lang.ref.WeakReference(this)
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(false)
         JavyService.start(this)
@@ -133,9 +150,5 @@ class AssistActivity : ComponentActivity() {
     private fun wake() {
         val javy = JavyRuntime.get(this)
         lifecycleScope.launch { javy.va.first { it != null }; javy.wake() }
-    }
-
-    companion object {
-        const val EXTRA_FROM_WAKE = "fromWake"
     }
 }

@@ -375,8 +375,12 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             var pin by remember(cfg) { mutableStateOf(cfg.capFingerprint) }
             val linked by javy.platform.brainLinked.collectAsState()
             val dcmLink = dcm?.linkState?.collectAsState()?.value
+            // Knowledge: the knowledge server is online at the proxy (a device with the "knowledge" capability).
+            val devs by b.devices.collectAsState()
+            val knowledgeOn = devs.any { it.connected && "knowledge" in it.capabilities }
             Text("Jav: " + when (linked) { true -> "linked"; false -> "not linked"; null -> "no proxy" } +
-                "   ·   Device control: " + if (dcmLink?.connected == true) "linked" else "not linked", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+                "   ·   Device control: " + (if (dcmLink?.connected == true) "linked" else "not linked") +
+                "   ·   Knowledge: " + if (knowledgeOn) "linked" else "not linked", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
             OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Address (https://host:7720)") }, singleLine = true)
             OutlinedTextField(pw, { pw = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
             OutlinedTextField(pin, { pin = it }, Modifier.fillMaxWidth(), label = { Text("Certificate fingerprint (optional)") }, singleLine = true)

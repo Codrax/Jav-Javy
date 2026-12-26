@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
@@ -122,9 +123,22 @@ fun JavyPanel(
     val said = liveText ?: turn?.takeIf { recent }?.input
     val textColor = if (onDark) Color.White else Ink
 
+    // While Jav is working, a tap arms a cancel (the blob turns red) and a second tap within 3 s cancels it (owner).
+    val busy = phase == Phase.THINKING || (turn != null && !turn.finished)
+    var armed by remember { mutableStateOf(false) }
+    LaunchedEffect(armed) { if (armed) { delay(3_000); armed = false } }
+    LaunchedEffect(busy) { if (!busy) armed = false }
+    val tint by androidx.compose.animation.animateColorAsState(
+        if (armed) androidx.compose.ui.graphics.lerp(settings.themeColor.asColor(), Color(0xFFE5484D), 0.75f) else settings.themeColor.asColor())
     val blob = @Composable {
-        Box(Modifier.size(blobSize).clickable(remember { MutableInteractionSource() }, null) { javy.wake() }, contentAlignment = Alignment.Center) {
-            Blob(level, phase, settings.themeColor.asColor(), Modifier.size(blobSize))
+        Box(Modifier.size(blobSize).clickable(remember { MutableInteractionSource() }, null) {
+            when {
+                !busy -> javy.wake()
+                armed -> { armed = false; javy.cancel() }
+                else -> armed = true
+            }
+        }, contentAlignment = Alignment.Center) {
+            Blob(level, phase, tint, Modifier.size(blobSize))
         }
     }
     val heard = @Composable {
@@ -137,11 +151,14 @@ fun JavyPanel(
     val card = @Composable {
         AnimatedVisibility(turn != null && recent, enter = fadeIn() + slideInVertically { if (blobTop) -it / 4 else it / 4 },
             exit = fadeOut() + slideOutVertically()) {
-            turn?.let { AnswerCard(it, Modifier.padding(horizontal = 16.dp)) }
+            turn?.let { t ->
+                val brain by javy.brain.collectAsState()
+                AnswerCard(t, Modifier.padding(horizontal = 16.dp)) { q -> brain?.config?.let { jav.brain.WebSearch.browserUrl(it, q) } }
+            }
         }
     }
     val hint = @Composable {
-        val text = when (phase) {
+        val text = if (armed) "Tap again to stop" else when (phase) {
             Phase.OFF -> quietLeft(javy)?.let { "Quiet for $it · tap to talk" } ?: "Not listening · tap to talk"
             Phase.IDLE -> if (turn == null) "Say \"Jav\" or tap to talk" else null
             Phase.LISTENING -> if (said == null) "Listening…" else null
@@ -165,7 +182,7 @@ fun JavyPanel(
 
 /** The white popup: progress lines and what Jav did (icons), then the answer, typed out as it arrives. */
 @Composable
-fun AnswerCard(turn: Turn, modifier: Modifier = Modifier) {
+fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, searchUrl: (String) -> String? = { null }) {
     Surface(modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(18.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.3f)),
         shape = RoundedCornerShape(24.dp), color = Color.White) {
         Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(18.dp).animateContentSize(),
@@ -176,7 +193,11 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier) {
                 if (step.say.isNotBlank() && i != answerStep)
                     Text(step.say, color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
                 val outcomes = step.outcomes.ifEmpty { if (i == steps.lastIndex) turn.outcomes else emptyList() }
-                step.actions.forEachIndexed { j, a -> ActionChip(a, outcomes.getOrNull(j)) }
+                step.actions.forEachIndexed { j, a ->
+                    // A web search opens in the browser from its chip (owner).
+                    val url = if (a.action == "web.search") a.args.s("query")?.let(searchUrl) else if (a.action == "web.read") a.args.s("url") else null
+                    ActionChip(a, outcomes.getOrNull(j), url)
+                }
             }
             when {
                 turn.finished -> {
@@ -214,18 +235,27 @@ private fun ThinkingDots() {
 }
 
 @Composable
-private fun ActionChip(a: PlannedAction, outcome: ActionOutcome?) {
+private fun ActionChip(a: PlannedAction, outcome: ActionOutcome?, link: String? = null) {
     val failed = outcome?.ok == false
     val tint = if (failed) Color(0xFFD64545) else Ink
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     Row(verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2F2F6)).padding(horizontal = 10.dp, vertical = 7.dp)) {
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFF2F2F6))
+            .then(if (link != null) Modifier.clickable { runCatching { uri.openUri(link) } } else Modifier)
+            .padding(horizontal = 10.dp, vertical = 7.dp)) {
         Icon(if (failed) Icons.Filled.Warning else iconFor(a.action), null, tint = tint, modifier = Modifier.size(17.dp))
         Spacer(Modifier.width(8.dp))
         Text(labelFor(a) + if (failed) " · didn't work" else "", color = tint, fontSize = 13.sp)
         if (outcome == null) { Spacer(Modifier.width(6.dp)); Text("…", color = Muted, fontSize = 13.sp) }
         else if (!failed) { Spacer(Modifier.width(6.dp)); Icon(Icons.Filled.Check, null, tint = Color(0xFF19A66B), modifier = Modifier.size(14.dp)) }
+        if (link != null) { Spacer(Modifier.width(10.dp)); Icon(OpenInBrowser, "Open in the browser", tint = Color(0xFF2F80ED), modifier = Modifier.size(16.dp)) }
     }
 }
+
+/** Material's "open in new" (only the core icons are bundled). */
+private val OpenInBrowser: ImageVector = ImageVector.Builder("OpenInNew", 24.dp, 24.dp, 24f, 24f).addPath(
+    androidx.compose.ui.graphics.vector.addPathNodes("M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"),
+    fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
 
 private fun iconFor(action: String): ImageVector = when {
     action.contains("call") -> Icons.Filled.Call
@@ -233,7 +263,8 @@ private fun iconFor(action: String): ImageVector = when {
     action.startsWith("media.") -> Icons.Filled.PlayArrow
     action.endsWith(".close") || action.contains("kill") -> Icons.Filled.Close
     action.startsWith("launch.") || action.startsWith("window.") -> Icons.AutoMirrored.Filled.ExitToApp
-    action.startsWith("browser.") -> Icons.Filled.Search
+    action.startsWith("browser.") || action.startsWith("web.") -> Icons.Filled.Search
+    action == "screen.look" -> Icons.Filled.Face
     action == "knowledge.remember" -> Icons.Filled.Star
     action == "knowledge.forget" -> Icons.Filled.Delete
     action.startsWith("ai.") -> Icons.Filled.Share
@@ -254,6 +285,9 @@ fun labelFor(a: PlannedAction): String {
         "android-contacts.search" -> "Looked up ${g.s("query") ?: g.s("name") ?: "contacts"}"
         "launch.app" -> "Open ${g.s("name") ?: g.s("package") ?: "app"}"
         "launch.open", "browser.open" -> "Open ${g.s("url") ?: g.s("path") ?: ""}".trim()
+        "web.search" -> "Searched \"${g.s("query") ?: ""}\""
+        "web.read" -> "Read ${g.s("url")?.substringAfter("://")?.substringBefore("/") ?: "a page"}"
+        "screen.look" -> "Looked at ${g.s("device") ?: "the"} screen"
         "launch.close", "window.close" -> "Close ${g.s("name") ?: g.s("package") ?: g.s("title") ?: ""}".trim()
         "media.key" -> when (g.s("key")) { "next" -> "Next track"; "previous" -> "Previous track"; "play_pause", "playpause" -> "Play / pause"
             "play" -> "Play"; "pause" -> "Pause"; "stop" -> "Stop"; else -> "Media ${g.s("key") ?: ""}" }

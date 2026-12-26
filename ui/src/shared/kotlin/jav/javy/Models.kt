@@ -88,7 +88,7 @@ internal fun ModelsScreen(javy: Javy, store: ModelStore, onBack: () -> Unit) = S
 
     @Composable
     fun list(items: List<ModelRow>) = items.forEach { r ->
-        ModelItem(r, r.entry.file == active, downloads[r.entry.id],
+        ModelItem(r, !r.vision && r.entry.file == active, downloads[r.entry.id],
             onSelect = { select(r.entry) }, onDownload = { store.download(r.entry) },
             onCancel = { store.cancel(r.entry) }, onDelete = { deleting = r.entry })
     }
@@ -96,6 +96,8 @@ internal fun ModelsScreen(javy: Javy, store: ModelStore, onBack: () -> Unit) = S
     val built = rows.filter { !it.entry.custom }
     Section("Recommended") { list(built.take(1)) }
     if (built.size > 1) Section("Alternatives") { list(built.drop(1)) }
+    val vision = remember(storeTick, downloads.keys) { store.visionRows() }
+    if (vision.isNotEmpty()) Section("Seeing images") { list(vision) }
     val custom = rows.filter { it.entry.custom }
     Section("Custom") {
         list(custom)
@@ -131,7 +133,7 @@ private fun ModelItem(r: ModelRow, active: Boolean, dl: ModelDownload?, onSelect
     val running = dl != null && dl.error == null
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
         .background(if (active) Color.White.copy(alpha = 0.08f) else Color.Transparent)
-        .then(if (r.installed && !running) Modifier.clickable(onClick = onSelect) else Modifier)
+        .then(if (r.installed && !running && !r.vision) Modifier.clickable(onClick = onSelect) else Modifier)
         .padding(start = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.Check, null, tint = if (active) Color(0xFF8E7CF0) else Color.Transparent, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))

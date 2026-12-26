@@ -278,6 +278,8 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
 
+    hideForScreenshots()
+
     // Later starts of Javy hand their options to this one.
     SingleInstance.ready { a ->
         val o = parseArgs(a)
@@ -369,6 +371,18 @@ private fun About(javy: Javy) {
  * manager doesn't move, stack or focus it. It never takes focus by itself (a wake word doesn't steal your typing);
  * clicking into its type box does. It's exactly as tall as what it shows, so it blocks no clicks around it.
  */
+/** True while a screenshot is taken: the overlay steps aside (owner: screenshots leave Jav out). */
+private val hiddenForShot = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+private fun hideForScreenshots() {
+    jav.dcm.OwnWindows.hide = {
+        hiddenForShot.value = true
+        delay(300)   // the compositor needs a frame or two to take it off the screen
+        val restore: suspend () -> Unit = { hiddenForShot.value = false }
+        restore
+    }
+}
+
 @androidx.compose.runtime.Composable
 private fun Overlay(javy: Javy) {
     val phase by javy.phase.collectAsState()
@@ -381,7 +395,8 @@ private fun Overlay(javy: Javy) {
     var focused by remember { mutableStateOf(false) }
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
-    val visible = now - lastActive < 9_000 || focused || hovered
+    val hidden by hiddenForShot.collectAsState()
+    val visible = (now - lastActive < 9_000 || focused || hovered) && !hidden
 
     val widthDp = 420
     val margin = 16

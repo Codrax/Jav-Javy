@@ -33,6 +33,7 @@ class JavyService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        AssistActivity.hideForScreenshots()
         val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or (if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
         ServiceCompat.startForeground(this, ID, notification(this), types)
