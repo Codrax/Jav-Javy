@@ -49,8 +49,8 @@ class JavyService : Service() {
         BrainHolder.start(this)
         if (mic) VaHolder.start(this)
         DcmHolder.onAction = { refresh(it) }
+        DcmHolder.engine(applicationContext).confirm = jav.javy.ActionConfirm::ask   // "ask" actions: a popup in Javy (before linking)
         DcmHolder.startLinked(this)
-        DcmHolder.engine(applicationContext).confirm = jav.javy.ActionConfirm::ask   // "ask" actions: a popup in Javy
         jav.javy.ActionConfirm.onPrompt = { r -> confirmNotification(this, r.text.lines().first()) }
         jav.javy.ActionConfirm.onDone = { getSystemService(NotificationManager::class.java).cancel(7792) }
         val javy = JavyRuntime.get(this)
