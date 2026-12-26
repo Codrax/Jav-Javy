@@ -117,9 +117,13 @@ internal fun WorkflowsScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Workfl
     val brain by javy.brain.collectAsState()
     val b = brain ?: run { Text(tr("Jav isn't running."), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp); return@Screen }
     val devices by b.devices.collectAsState()
+    // The brain's device list is only refreshed while it works: ask the proxy now and every 10 s while this is open
+    // (owner: it said offline while the server was linked).
+    var checked by remember(b) { mutableStateOf(false) }
+    LaunchedEffect(b) { while (true) { runCatching { b.refreshDevices(force = true) }; checked = true; kotlinx.coroutines.delay(10_000) } }
     val server = devices.firstOrNull { "workflows" in it.capabilities && it.connected }
     if (server == null) {
-        Section("Workflows") { Text(tr("Workflows server offline."), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp) }
+        Section("Workflows") { Text(tr(if (checked) "Workflows server offline." else "Checking…"), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp) }
         return@Screen
     }
     var editing by remember { mutableStateOf<String?>(null) }   // null = the list, "" = a new one

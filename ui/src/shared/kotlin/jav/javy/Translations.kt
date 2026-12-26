@@ -300,4 +300,5 @@ internal val Romanian: Map<String, String> = mapOf(
     "{0} steps" to "{0} pași",
     "Step-by-step routines Jav runs for you" to "Rutine pas cu pas pe care Jav le rulează pentru tine",
     "Home" to "Acasă",
+    "Checking…" to "Se verifică…",
 )

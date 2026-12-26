@@ -576,12 +576,16 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             val dcmLink = dcm?.linkState?.collectAsState()?.value
             // Knowledge: the knowledge server is online at the proxy (a device with the "knowledge" capability).
             val devs by b.devices.collectAsState()
+            // The brain only refreshes its device list when it works: ask the proxy while this page is open.
+            LaunchedEffect(b) { while (true) { runCatching { b.refreshDevices(force = true) }; kotlinx.coroutines.delay(10_000) } }
             val knowledgeOn = devs.any { it.connected && "knowledge" in it.capabilities }
+            val workflowsOn = devs.any { it.connected && "workflows" in it.capabilities }
             // Lime check = linked, red ✗ = not (owner).
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 LinkMark("Jav", linked == true)
                 LinkMark("Device control", dcmLink?.connected == true)
                 LinkMark("Knowledge", knowledgeOn)
+                LinkMark("Workflows", workflowsOn)
             }
             OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text(tr("Address (https://host:7720 or https://name)")) }, singleLine = true)
             OutlinedTextField(pin, { pin = it }, Modifier.fillMaxWidth(), label = { Text(tr("Certificate fingerprint (optional)")) }, singleLine = true)

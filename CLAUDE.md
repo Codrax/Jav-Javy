@@ -110,7 +110,7 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   (developer "Download from URL"). Download / delete icons, progress, tap an installed one to use it (brain reloads).
   The checkmark follows the file actually loaded. `JavyPlatform.models` (jav.brain.ModelStore): PC = Jav-Brain/models,
   phone = the brain's model folder, NPU catalog when libggml-htp-v73.so is in the APK.
-- Proxy status (owner): Jav, Device control and Knowledge, each a lime circle with a check cut out or a red one with an ✗.
+- Proxy status (owner): Jav, Device control, Knowledge and Workflows, each a lime circle with a check cut out or a red one with an ✗.
   Knowledge = a connected proxy device with the `knowledge` capability.
 - Cancel by tapping (owner): while Jav works, the first tap on the blob turns it red ("Tap again to stop"), a second
   within 3 s calls `Javy.cancel()`. Idle: a tap is talk.
