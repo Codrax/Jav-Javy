@@ -149,8 +149,13 @@ private fun WorkflowList(javy: Javy, b: Supervisor, server: String, open: (Strin
     fun call(action: String, args: JsonObject, done: (JsonObject?) -> String) = scope.launch {
         val r = b.control(server, action, args)
         status = if (r?.ok == true) done(r.data) else tr("Failed: {0}", r?.error ?: tr("no answer"))
+        // Gone from the list at once (owner: a deleted one stayed until later).
+        if (r?.ok == true && action == "workflows.delete") (args["name"] as? JsonPrimitive)?.contentOrNull?.let { n -> list = list?.filter { it.first != n } }
         tick++
     }
+    // Changes Jav makes by voice show up too: a reload when a request finishes, and every 5 s while open.
+    LaunchedEffect(Unit) { javy.turns.collect { t -> if (t.firstOrNull()?.finished == true) tick++ } }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(5_000); tick++ } }
 
     Section("Workflows") {
         Text(tr("Say \"Jav, run workflow …\", or ask Jav to make, change, rename or delete one."), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
