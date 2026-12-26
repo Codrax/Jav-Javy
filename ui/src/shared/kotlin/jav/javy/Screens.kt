@@ -518,11 +518,16 @@ private fun CustomizeScreen(javy: Javy, onBack: () -> Unit) = Screen("Customize"
         val va by e.config.collectAsState()
         Section("Wake words") {
             snap.wakeLabels.forEach { label ->
-                val on = label !in va.disabledWakeWords
-                val others = snap.wakeLabels.count { it !in va.disabledWakeWords && it != label }
-                SwitchRow(label.replaceFirstChar { it.uppercase() } + if (label == "jav") "  (Jav, Javy, Jav jav, Jarvis)" else "",
+                val on = va.wakeWordOn(label)
+                val others = snap.wakeLabels.count { va.wakeWordOn(it) && it != label }
+                SwitchRow(when (label) {
+                    "jav" -> "Jav  (Jav, Javy, Jav jav, Jarvis)"
+                    "janette" -> "Janette  (Janette, Jane, Janet)"
+                    "youdevice" -> "You Device  (You Device, YouDevy)"
+                    else -> label.replaceFirstChar { it.uppercase() }
+                },
                     if (on && others == 0) "The last one stays on" else null, on, enabled = !(on && others == 0)) { want ->
-                    val c = va.copy(disabledWakeWords = if (want) va.disabledWakeWords - label else va.disabledWakeWords + label)
+                    val c = va.withWakeWord(label, want)
                     e.updateConfig(c); javy.platform.saveVa(c)
                 }
             }
