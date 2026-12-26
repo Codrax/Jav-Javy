@@ -274,6 +274,8 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, se
             val steps = turn.steps
             val answerStep = if (turn.finished) steps.indexOfLast { it.say.isNotBlank() } else -1
             steps.forEachIndexed { i, step ->
+                // A workflow's steps, numbered (owner: "1. …, 2. …" for every step it runs).
+                if (step.label.isNotBlank()) Text(step.label, color = Color.Black, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
                 if (step.say.isNotBlank() && i != answerStep)
                     Text(step.say, color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
                 val outcomes = step.outcomes.ifEmpty { if (i == steps.lastIndex) turn.outcomes else emptyList() }

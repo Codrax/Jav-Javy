@@ -159,7 +159,7 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   has bottom tabs instead of the home screen's icons (owner): Home, Workflows, Customize, Settings (`JavyApp(tabs = true)`,
   `JavyTabs`; no back arrows there, Back goes home). A list (run = sends "Run workflow X" to the brain, rename, duplicate, export to ~/Downloads with this device's
   own device control, delete with a confirm) and an editor (name; steps in order with up / down; "+" adds In words / Device
-  action (action typed or picked from the linked devices, a device menu whose first entry is "The device I ask on", one box
-  per parameter from the brain's ActionHints) / IF … THEN). Saved with workflows.set on the Jav-Workflows server.
+  action (action typed or picked from every device with capabilities and this Jav's own: calculate, weather, wait…, a device menu whose first entry is "The device I ask on", one box
+  per parameter from the brain's ActionHints) / IF … THEN). Saved with workflows.set on the Jav-Workflows server. A run shows each step numbered in the answer card (`Step.label`).
 - Allow buttons: `SpecialAccess.requestFor` asks for that capability's own permissions; denied twice → app info.
 

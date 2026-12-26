@@ -105,8 +105,6 @@ internal fun actionParams(action: String): List<String> {
         .filter { it !in setOf("one", "only", "path or paths") }.distinct()
 }
 
-private val ServerKinds = setOf("long-term knowledge", "the owner's workflows", "Jav", "self")
-
 /**
  * Workflows (owner): PC under Customize, phone next to the Customize icon. A list (run, rename, duplicate, export, delete)
  * and an editor: steps in order (up / down), "+" adds one in words, a device action or IF … THEN. Saved on the workflows
@@ -128,7 +126,9 @@ internal fun WorkflowsScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Workfl
     }
     var editing by remember { mutableStateOf<String?>(null) }   // null = the list, "" = a new one
     if (editing == null) WorkflowList(javy, b, server.uuid) { editing = it }
-    else WorkflowEditor(b, server.uuid, editing!!, devices.filter { it.connected && it.kind !in ServerKinds }) { editing = null }
+    // Any device that offers something (owner: not only device control: other Javs, the servers) and this Jav itself
+    // (its own actions: calculate, weather, wait…).
+    else WorkflowEditor(b, server.uuid, editing!!, listOf(b.selfDevice()) + devices.filter { it.connected && it.capabilities.isNotEmpty() }) { editing = null }
 }
 
 @Composable
@@ -245,7 +245,7 @@ private fun WorkflowEditor(b: Supervisor, server: String, original: String, devi
     }
     // Every action a linked device offers (the brain's hidden ones and the servers' own left out).
     val actions = remember(devices) {
-        devices.flatMap { it.actions }.filter { it !in ActionHints.hidden && !it.startsWith("workflows.") && !it.startsWith("knowledge.") && !it.startsWith("ai.") }.distinct().sorted()
+        devices.flatMap { it.actions }.filter { it !in ActionHints.hidden && it != "workflows.set" }.distinct().sorted()
     }
 
     Section(if (original.isEmpty()) "New workflow" else "Edit workflow") {
