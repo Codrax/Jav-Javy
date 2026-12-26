@@ -348,16 +348,20 @@ fun main(args: Array<String>) {
 
     // The tray: native StatusNotifierItem where there's a host for it (KDE, …), else AWT's (Windows).
     fun tip(on: Boolean, quietUntil: Long = 0L) = "Javy · " + when {
-        quietUntil > 0 -> "quiet until " + java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(quietUntil), java.time.ZoneId.systemDefault()).withNano(0)
+        quietUntil > 0 -> "quiet until " + (if (quietUntil - System.currentTimeMillis() > 20 * 3_600_000L) "tomorrow " else "") + java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(quietUntil), java.time.ZoneId.systemDefault()).withNano(0)
         on -> "listening"
         else -> "not listening"
     }
-    val trayItems = listOf(TrayItem(jav.javy.tr("Talk")) { javy.wake() }, null, TrayItem(jav.javy.tr("Settings")) { platform.openSettings() },
+    // "Stop listening for" (owner: the same choices as holding the listening pill).
+    val quietMenu = jav.javy.QUIET_CHOICES.map { (label, ms) -> TrayItem(jav.javy.tr(label)) { javy.quietFor(ms) } }
+    val trayItems = listOf(TrayItem(jav.javy.tr("Talk")) { javy.wake() }, TrayItem(jav.javy.tr("Stop listening for"), quietMenu), null,
+        TrayItem(jav.javy.tr("Settings")) { platform.openSettings() },
         TrayItem(jav.javy.tr("Unload now")) { javy.scope.launch { log("javy", "INFO", "unload now: " + javy.unloadNow()) } }, TrayItem(jav.javy.tr("About")) { aboutOpen.value = true }, null,
         TrayItem(jav.javy.tr("Quit")) { exitProcess(0) })
     val toggle = { javy.toggleListening() }
-    // Tray clicks (owner): one click = talk (like the wake word), double click = listening on / off.
-    val clicks = TrayClicks(onSingle = { javy.wake() }, onDouble = toggle)
+    // Tray clicks (owner): one click = talk (like the wake word), double click = listening on / off. While a quiet timer
+    // runs, one click ends it and listening is back on (owner).
+    val clicks = TrayClicks(onSingle = { if (javy.quietUntil.value != 0L) javy.endQuiet() else javy.wake() }, onDouble = toggle)
     val sni = if (isWindows) null else SniTray.start(javy.settings.value.listening, tip(javy.settings.value.listening), trayItems, clicks::click)
     sni?.let { t -> scope.launch { kotlinx.coroutines.flow.combine(javy.settings, javy.quietUntil) { s, q -> s.listening to q }
         .collect { (on, q) -> t.update(on && q == 0L, tip(on, q)) } } }
@@ -373,7 +377,15 @@ fun main(args: Array<String>) {
             icon = remember(s.listening) { blobIcon(s.listening) },
             tooltip = tip(s.listening),
             onAction = clicks::click,
-            menu = { trayItems.forEach { if (it == null) Separator() else Item(it.label, onClick = it.onClick) } },
+            menu = {
+                trayItems.forEach { t ->
+                    when {
+                        t == null -> Separator()
+                        t.children.isNotEmpty() -> Menu(t.label) { t.children.forEach { c -> if (c == null) Separator() else Item(c.label, onClick = c.onClick) } }
+                        else -> Item(t.label, onClick = t.onClick)
+                    }
+                }
+            },
         )
 
         // A dialog-type window: window managers (and tiling scripts) float it instead of tiling it.

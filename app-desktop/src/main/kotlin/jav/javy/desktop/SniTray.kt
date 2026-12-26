@@ -81,8 +81,8 @@ interface DbusMenu : DBusInterface {
     class LayoutUpdated(path: String, revision: UInt32, parent: Int) : DBusSignal(path, revision, parent)
 }
 
-/** One menu entry; null in the list = a separator. */
-class TrayItem(val label: String, val onClick: () -> Unit)
+/** One menu entry; null in the list = a separator. [children]: a submenu (owner: "Stop listening for"). */
+class TrayItem(val label: String, val children: List<TrayItem?> = emptyList(), val onClick: () -> Unit = {})
 
 /**
  * Tells single from double clicks: tray hosts only report clicks (SNI Activate, AWT action). A second click within
@@ -139,18 +139,29 @@ class SniTray private constructor(
 
     private val menu = object : DbusMenu, Properties {
         override fun getObjectPath() = MENU_PATH
-        private fun entry(i: Int): Map<String, Variant<*>> = menuItems[i - 1]?.let { mapOf("label" to Variant(it.label), "enabled" to Variant(true), "visible" to Variant(true)) }
-            ?: mapOf("type" to Variant("separator"), "visible" to Variant(true))
-        private fun root() = MenuLayout(0, mapOf("children-display" to Variant("submenu")),
-            menuItems.indices.map { i -> Variant(MenuLayout(i + 1, entry(i + 1), emptyList()), "(ia{sv}av)") })
+        /** Every entry with an id (1-based, depth first) and its parent's id (0 = the root). */
+        private val nodes: List<Pair<TrayItem?, Int>> = buildList {
+            fun add(list: List<TrayItem?>, parent: Int) {
+                for (it in list) { add(it to parent); val id = size; if (it != null && it.children.isNotEmpty()) add(it.children, id) }
+            }
+            add(menuItems, 0)
+        }
+        private fun entry(id: Int): Map<String, Variant<*>> = nodes.getOrNull(id - 1)?.first?.let {
+            buildMap {
+                put("label", Variant(it.label)); put("enabled", Variant(true)); put("visible", Variant(true))
+                if (it.children.isNotEmpty()) put("children-display", Variant("submenu"))
+            }
+        } ?: mapOf("type" to Variant("separator"), "visible" to Variant(true))
+        private fun layout(id: Int): MenuLayout = MenuLayout(id, if (id == 0) mapOf("children-display" to Variant("submenu")) else entry(id),
+            nodes.indices.filter { nodes[it].second == id }.map { Variant(layout(it + 1), "(ia{sv}av)") })
 
-        override fun GetLayout(parentId: Int, recursionDepth: Int, propertyNames: List<String>): Reply2<UInt32, MenuLayout> = Reply2(UInt32(REVISION),
-            if (parentId == 0) root() else MenuLayout(parentId, if (parentId in 1..menuItems.size) entry(parentId) else emptyMap(), emptyList()))
+        override fun GetLayout(parentId: Int, recursionDepth: Int, propertyNames: List<String>): Reply2<UInt32, MenuLayout> =
+            Reply2(UInt32(REVISION), if (parentId == 0 || parentId in 1..nodes.size) layout(parentId) else MenuLayout(parentId, emptyMap(), emptyList()))
         override fun GetGroupProperties(ids: List<Int>, propertyNames: List<String>): List<ItemProps> =
-            (ids.ifEmpty { (1..menuItems.size).toList() }).filter { it in 1..menuItems.size }.map { ItemProps(it, entry(it)) }
+            (ids.ifEmpty { (1..nodes.size).toList() }).filter { it in 1..nodes.size }.map { ItemProps(it, entry(it)) }
         override fun GetProperty(id: Int, name: String): Variant<*> = entry(id)[name] ?: Variant("")
         override fun Event(id: Int, eventId: String, data: Variant<*>, timestamp: UInt32) {
-            if (eventId == "clicked") menuItems.getOrNull(id - 1)?.let { later(it.onClick) }
+            if (eventId == "clicked") nodes.getOrNull(id - 1)?.first?.takeIf { it.children.isEmpty() }?.let { later(it.onClick) }
         }
         override fun EventGroup(events: List<MenuEvent>): List<Int> {
             events.forEach { Event(it.id, it.eventId, it.data, it.timestamp) }

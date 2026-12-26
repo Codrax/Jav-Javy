@@ -252,6 +252,14 @@ internal val German: Map<String, String> = mapOf(
     "this device" to "dieses Gerät",
     "No capabilities" to "Keine Fähigkeiten",
     "Capabilities show when it's online" to "Fähigkeiten erscheinen, sobald es online ist",
+    "Stop listening for" to "Nicht zuhören für",
+    "5 minutes" to "5 Minuten",
+    "15 minutes" to "15 Minuten",
+    "30 minutes" to "30 Minuten",
+    "2 hours" to "2 Stunden",
+    "5 hours" to "5 Stunden",
+    "10 hours" to "10 Stunden",
+    "1 day" to "1 Tag",
 )
 
 internal val Spanish: Map<String, String> = mapOf(
@@ -504,6 +512,14 @@ internal val Spanish: Map<String, String> = mapOf(
     "this device" to "este dispositivo",
     "No capabilities" to "Sin capacidades",
     "Capabilities show when it's online" to "Las capacidades aparecen cuando está en línea",
+    "Stop listening for" to "Dejar de escuchar durante",
+    "5 minutes" to "5 minutos",
+    "15 minutes" to "15 minutos",
+    "30 minutes" to "30 minutos",
+    "2 hours" to "2 horas",
+    "5 hours" to "5 horas",
+    "10 hours" to "10 horas",
+    "1 day" to "1 día",
 )
 
 internal val French: Map<String, String> = mapOf(
@@ -756,6 +772,14 @@ internal val French: Map<String, String> = mapOf(
     "this device" to "cet appareil",
     "No capabilities" to "Aucune capacité",
     "Capabilities show when it's online" to "Les capacités s'affichent quand il est en ligne",
+    "Stop listening for" to "Ne plus écouter pendant",
+    "5 minutes" to "5 minutes",
+    "15 minutes" to "15 minutes",
+    "30 minutes" to "30 minutes",
+    "2 hours" to "2 heures",
+    "5 hours" to "5 heures",
+    "10 hours" to "10 heures",
+    "1 day" to "1 jour",
 )
 
 internal val Italian: Map<String, String> = mapOf(
@@ -1008,6 +1032,14 @@ internal val Italian: Map<String, String> = mapOf(
     "this device" to "questo dispositivo",
     "No capabilities" to "Nessuna funzionalità",
     "Capabilities show when it's online" to "Le funzionalità appaiono quando è online",
+    "Stop listening for" to "Smetti di ascoltare per",
+    "5 minutes" to "5 minuti",
+    "15 minutes" to "15 minuti",
+    "30 minutes" to "30 minuti",
+    "2 hours" to "2 ore",
+    "5 hours" to "5 ore",
+    "10 hours" to "10 ore",
+    "1 day" to "1 giorno",
 )
 
 internal val Portuguese: Map<String, String> = mapOf(
@@ -1260,4 +1292,12 @@ internal val Portuguese: Map<String, String> = mapOf(
     "this device" to "este dispositivo",
     "No capabilities" to "Sem capacidades",
     "Capabilities show when it's online" to "As capacidades aparecem quando está online",
+    "Stop listening for" to "Parar de ouvir durante",
+    "5 minutes" to "5 minutos",
+    "15 minutes" to "15 minutos",
+    "30 minutes" to "30 minutos",
+    "2 hours" to "2 horas",
+    "5 hours" to "5 horas",
+    "10 hours" to "10 horas",
+    "1 day" to "1 dia",
 )

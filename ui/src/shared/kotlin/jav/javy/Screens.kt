@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package jav.javy
 
 import androidx.compose.ui.input.pointer.pointerInput
@@ -5,9 +6,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,12 +105,14 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
     val settings by javy.settings.collectAsState()
     JavyTheme {
         Box(modifier.fillMaxSize().background(Bg)) {
-            when (current) {
-                Page.HOME -> if (settingsOnly) SettingsScreen(javy, null, { go(Page.MODELS) }) { go(Page.CUSTOMIZE) } else Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) })
+            // Pages pad themselves for the system bars (phone; nothing on the PC): Home draws its gradient under them.
+            if (current == Page.HOME && !settingsOnly) Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) })
+            else Box(Modifier.fillMaxSize().safeDrawingPadding()) { when (current) {
+                Page.HOME -> SettingsScreen(javy, null, { go(Page.MODELS) }) { go(Page.CUSTOMIZE) }
                 Page.SETTINGS -> if (settingsOnly) SettingsScreen(javy, null, { go(Page.MODELS) }) { go(Page.CUSTOMIZE) } else SettingsScreen(javy, { go(Page.HOME) }, { go(Page.MODELS) })
                 Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
                 Page.CUSTOMIZE -> CustomizeScreen(javy) { go(if (settingsOnly) Page.SETTINGS else Page.HOME) }
-            }
+            } }
         }
         if (showCertDialog) ProxyCertDialog(javy)
         if (showCertDialog) ActionConfirmDialog()
@@ -211,7 +216,7 @@ private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomi
     val accent = settings.themeColor.asColor()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
         if (blobTop) listOf(accent.copy(alpha = 0.16f), Bg, Bg) else listOf(Bg, Bg, accent.copy(alpha = 0.16f))))) {
-        Column(Modifier.fillMaxSize().padding(bottom = 16.dp)) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val brain by javy.brain.collectAsState()
                 Text(brain?.config?.name ?: "Jav", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
@@ -235,8 +240,16 @@ fun quietLeft(javy: Javy): String? {
     return formatLeft(until - now)
 }
 
-/** 95 000 ms → "1:35". */
-fun formatLeft(ms: Long): String { val s = ((ms + 999) / 1000).coerceAtLeast(0); return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
+/** 95 000 ms → "1:35"; an hour or more → "1:02:05". */
+fun formatLeft(ms: Long): String {
+    val s = ((ms + 999) / 1000).coerceAtLeast(0)
+    fun two(n: Long) = n.toString().padStart(2, '0')
+    return if (s >= 3600) "${s / 3600}:${two(s / 60 % 60)}:${two(s % 60)}" else "${s / 60}:${two(s % 60)}"
+}
+
+/** Stop-listening choices (owner): holding the listening pill, and the PC tray's "Stop listening for". */
+val QUIET_CHOICES: List<Pair<String, Long>> = listOf("5 minutes" to 5, "15 minutes" to 15, "30 minutes" to 30, "1 hour" to 60,
+    "2 hours" to 120, "5 hours" to 300, "10 hours" to 600, "1 day" to 1440).map { (l, m) -> l to m * 60_000L }
 
 /** On / off for the wake word (the same switch as the Quick Settings tile and the tray icon). */
 @Composable
@@ -244,12 +257,25 @@ fun ListeningPill(javy: Javy) {
     val s by javy.settings.collectAsState()
     val left = quietLeft(javy)
     val on = s.listening && left == null
-    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) s.themeColor.asColor().copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f))
-        .clickable { if (left != null) javy.endQuiet() else javy.setListening(!on) }.padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) Color(0xFF3DDC97) else if (left != null) Color(0xFFFFB443) else Color.Gray))
-        Spacer(Modifier.width(8.dp))
-        Text(if (left != null) tr("Quiet · {0}", left) else if (on) tr("Listening") else tr("Not listening"), color = Color.White, fontSize = 13.sp)
+    // Hold (owner): a menu of how long to stop listening; a tap is on / off, or ends the timer.
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Row(Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) s.themeColor.asColor().copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f))
+            .combinedClickable(onLongClick = { menu = true }) { if (left != null) javy.endQuiet() else javy.setListening(!on) }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) Color(0xFF3DDC97) else if (left != null) Color(0xFFFFB443) else Color.Gray))
+            Spacer(Modifier.width(8.dp))
+            // While quiet: the countdown in place of Listening / Not listening (owner).
+            Text(left ?: if (on) tr("Listening") else tr("Not listening"), color = Color.White, fontSize = 13.sp,
+                fontWeight = if (left != null) FontWeight.SemiBold else null)
+        }
+        DropdownMenu(menu, { menu = false }, containerColor = CardBg) {
+            Text(tr("Stop listening for"), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            QUIET_CHOICES.forEach { (label, ms) ->
+                DropdownMenuItem({ Text(tr(label), color = Color.White) }, { menu = false; javy.quietFor(ms) })
+            }
+        }
     }
 }
 
@@ -856,7 +882,7 @@ private fun KnowledgeEditor(b: jav.brain.Supervisor) {
     }
     if (server != null && facts != null) Section("Facts") {
         Text(tr("One per line"), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
-        OutlinedTextField(facts!!, { facts = it }, Modifier.fillMaxWidth().height(220.dp))
+        OutlinedTextField(facts!!, { facts = it }, Modifier.fillMaxWidth().height(440.dp))   // owner: twice as tall
         Row(verticalAlignment = Alignment.CenterVertically) {
             SaveButton(loaded != (personality to facts)) {
                 scope.launch {

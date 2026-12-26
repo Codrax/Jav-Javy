@@ -246,4 +246,12 @@ internal val Romanian: Map<String, String> = mapOf(
     "this device" to "acest dispozitiv",
     "No capabilities" to "Nicio capabilitate",
     "Capabilities show when it's online" to "Capabilitățile apar când e online",
+    "Stop listening for" to "Nu mai asculta timp de",
+    "5 minutes" to "5 minute",
+    "15 minutes" to "15 minute",
+    "30 minutes" to "30 de minute",
+    "2 hours" to "2 ore",
+    "5 hours" to "5 ore",
+    "10 hours" to "10 ore",
+    "1 day" to "1 zi",
 )

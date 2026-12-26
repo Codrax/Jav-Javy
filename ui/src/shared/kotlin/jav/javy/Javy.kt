@@ -147,10 +147,10 @@ class Javy(
             "app.quit" to { _ -> platform.quit() },
             // "Mute yourself" (owner): listening off, the same as the pill / tray / tile; no timer.
             "app.mute" to { _ -> setListening(false) },
-            // "Be quiet for 5 minutes" (owner): no wake word for that long. 1..240 minutes, 2 if not said.
+            // "Be quiet for 5 minutes" (owner): no wake word for that long. Up to a day, 2 minutes if not said.
             "app.quiet" to { args ->
                 val min = args["minutes"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull() } ?: 2.0
-                quietFor((min.coerceIn(0.25, 240.0) * 60_000).toLong())
+                quietFor((min.coerceIn(0.25, 1440.0) * 60_000).toLong())
             },
         ) } }
         // "Listening" off: stop the engine as soon as it exists (the mic is released).

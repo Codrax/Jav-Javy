@@ -35,9 +35,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppLanguage.sync(this)   // app info → Language may have changed
-        // The status bar shows the app's background (light icons on it).
-        val bar = jav.javy.JavyBackground.toArgb()
-        enableEdgeToEdge(statusBarStyle = androidx.activity.SystemBarStyle.dark(bar), navigationBarStyle = androidx.activity.SystemBarStyle.dark(bar))
+        // See-through bars (owner: the home page's gradient goes under the status bar); each page pads itself for them.
+        enableEdgeToEdge(statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val missing = buildList {
             add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
             var ask by remember { mutableStateOf(!prefs.getBoolean("askedAssistant", false) && !AssistantRole.held(this)) }
             BackHandler(enabled = page != Page.HOME) { page = Page.HOME }
             Box(Modifier.fillMaxSize().background(jav.javy.JavyBackground)) {
-                JavyApp(javy, Modifier.fillMaxSize().safeDrawingPadding(), page = page, onPage = { page = it })
+                JavyApp(javy, Modifier.fillMaxSize(), page = page, onPage = { page = it })
             }
             if (ask) JavyTheme {
                 fun done() { prefs.edit().putBoolean("askedAssistant", true).apply(); ask = false }

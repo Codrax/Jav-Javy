@@ -92,11 +92,15 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   opens AssistActivity and hides itself.
 - Wake sounds (owner: too loud, more muffled; a picker): Crystal (the first one), Bells (default), Kalimba, Bloom,
   Drop. Synthesized in Chime.kt, low-passed, peaks −22 to −26 dBFS.
+- Quiet timer (owner): the listening pill shows the countdown itself (m:ss, h:mm:ss) in place of Listening; holding it
+  opens 5 min … 1 day (`QUIET_CHOICES`), the PC tray has the same as "Stop listening for" (SniTray submenus); one tray
+  click while quiet ends the timer. The brain turns a mute with a time said into app.quiet (up to 1440 min).
 - "Be quiet for N minutes" (brain action app.quiet {minutes}): listening paused (`Javy.quietUntil`, the setting stays
   on), a countdown on the listening pill, the overlay hint, the phone notification (chronometer) and the tray tooltip;
   the pill / tile / tray / notification end it early. "Mute" (app.mute): listening off, no timer (owner).
 - Tray clicks (TrayClicks): one click = talk (wake), double click = listening on/off; menu starts with Talk.
-- Phone status bar and navigation bar use the app background (JavyBackground). Choice rows scroll sideways.
+- Phone bars are see-through (owner): the home gradient runs under the status bar; other pages pad themselves
+  (safeDrawingPadding inside JavyApp). Choice rows scroll sideways. Facts editor 440 dp tall (owner: 2x).
 - Settings texts: short, no hand-holding (owner).
 - Speech recognition has its own processor dropdown on the phone (auto / npu / cpu), apart from the brain's.
 - One Javy on the PC, for real: SingleInstance takes a lock file first thing (before the models load). Two Javys
