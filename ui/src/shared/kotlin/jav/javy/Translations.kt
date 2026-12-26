@@ -319,4 +319,13 @@ internal val Romanian: Map<String, String> = mapOf(
     "Copy all" to "Copiază tot",
     "Copied" to "Copiat",
     "Save as file" to "Salvează ca fișier",
+    "Logs" to "Jurnale",
+    "View logs" to "Vezi jurnalele",
+    "What Jav heard, decided and did lately" to "Ce a auzit, a decis și a făcut Jav în ultima vreme",
+    "Steps per request" to "Pași pe cerere",
+    "Show debug lines" to "Afișează liniile de depanare",
+    "Nothing logged yet." to "Nimic înregistrat încă.",
+    "All" to "Toate",
+    "Voice activation" to "Activare vocală",
+    "Speech" to "Vorbire",
 )

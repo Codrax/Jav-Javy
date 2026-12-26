@@ -325,6 +325,15 @@ internal val German: Map<String, String> = mapOf(
     "Copy all" to "Alles kopieren",
     "Copied" to "Kopiert",
     "Save as file" to "Als Datei speichern",
+    "Logs" to "Protokolle",
+    "View logs" to "Protokolle ansehen",
+    "What Jav heard, decided and did lately" to "Was Jav zuletzt gehört, entschieden und getan hat",
+    "Steps per request" to "Schritte pro Anfrage",
+    "Show debug lines" to "Debug-Zeilen anzeigen",
+    "Nothing logged yet." to "Noch nichts protokolliert.",
+    "All" to "Alle",
+    "Voice activation" to "Sprachaktivierung",
+    "Speech" to "Sprache",
 )
 
 internal val Spanish: Map<String, String> = mapOf(
@@ -650,6 +659,15 @@ internal val Spanish: Map<String, String> = mapOf(
     "Copy all" to "Copiar todo",
     "Copied" to "Copiado",
     "Save as file" to "Guardar como archivo",
+    "Logs" to "Registros",
+    "View logs" to "Ver registros",
+    "What Jav heard, decided and did lately" to "Lo que Jav oyó, decidió e hizo últimamente",
+    "Steps per request" to "Pasos por petición",
+    "Show debug lines" to "Mostrar líneas de depuración",
+    "Nothing logged yet." to "Nada registrado todavía.",
+    "All" to "Todo",
+    "Voice activation" to "Activación por voz",
+    "Speech" to "Voz",
 )
 
 internal val French: Map<String, String> = mapOf(
@@ -975,6 +993,15 @@ internal val French: Map<String, String> = mapOf(
     "Copy all" to "Tout copier",
     "Copied" to "Copié",
     "Save as file" to "Enregistrer dans un fichier",
+    "Logs" to "Journaux",
+    "View logs" to "Voir les journaux",
+    "What Jav heard, decided and did lately" to "Ce que Jav a entendu, décidé et fait récemment",
+    "Steps per request" to "Étapes par demande",
+    "Show debug lines" to "Afficher les lignes de débogage",
+    "Nothing logged yet." to "Rien d'enregistré pour l'instant.",
+    "All" to "Tout",
+    "Voice activation" to "Activation vocale",
+    "Speech" to "Parole",
 )
 
 internal val Italian: Map<String, String> = mapOf(
@@ -1300,6 +1327,15 @@ internal val Italian: Map<String, String> = mapOf(
     "Copy all" to "Copia tutto",
     "Copied" to "Copiato",
     "Save as file" to "Salva come file",
+    "Logs" to "Log",
+    "View logs" to "Vedi i log",
+    "What Jav heard, decided and did lately" to "Cosa Jav ha sentito, deciso e fatto di recente",
+    "Steps per request" to "Passi per richiesta",
+    "Show debug lines" to "Mostra le righe di debug",
+    "Nothing logged yet." to "Ancora niente nei log.",
+    "All" to "Tutto",
+    "Voice activation" to "Attivazione vocale",
+    "Speech" to "Parlato",
 )
 
 internal val Portuguese: Map<String, String> = mapOf(
@@ -1625,4 +1661,13 @@ internal val Portuguese: Map<String, String> = mapOf(
     "Copy all" to "Copiar tudo",
     "Copied" to "Copiado",
     "Save as file" to "Salvar como arquivo",
+    "Logs" to "Registos",
+    "View logs" to "Ver registos",
+    "What Jav heard, decided and did lately" to "O que o Jav ouviu, decidiu e fez ultimamente",
+    "Steps per request" to "Passos por pedido",
+    "Show debug lines" to "Mostrar linhas de depuração",
+    "Nothing logged yet." to "Nada registado ainda.",
+    "All" to "Tudo",
+    "Voice activation" to "Ativação por voz",
+    "Speech" to "Fala",
 )

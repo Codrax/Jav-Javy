@@ -95,7 +95,7 @@ val JavyBackground = Color(0xFF0B0B10)
 private val Bg = JavyBackground
 internal val CardBg = Color(0xFF17171F)
 
-enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, WORKFLOWS }
+enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, WORKFLOWS, LOGS }
 
 /** The dark theme every Javy screen uses. */
 @Composable
@@ -128,12 +128,13 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
             })) {
                 if (current == Page.HOME && !settingsOnly) Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) }, { go(Page.WORKFLOWS) }, icons = !tabs)
                 else Box(Modifier.fillMaxSize().safeDrawingPadding()) { when (current) {
-                    Page.HOME -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }) { go(Page.WORKFLOWS) }
+                    Page.HOME -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }, { go(Page.WORKFLOWS) }) { go(Page.LOGS) }
                     Page.SETTINGS -> when {
-                        settingsOnly -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }) { go(Page.WORKFLOWS) }
-                        tabs -> SettingsScreen(javy, null, { go(Page.MODELS) })
-                        else -> SettingsScreen(javy, { go(Page.HOME) }, { go(Page.MODELS) })
+                        settingsOnly -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }, { go(Page.WORKFLOWS) }) { go(Page.LOGS) }
+                        tabs -> SettingsScreen(javy, null, { go(Page.MODELS) }) { go(Page.LOGS) }
+                        else -> SettingsScreen(javy, { go(Page.HOME) }, { go(Page.MODELS) }) { go(Page.LOGS) }
                     }
+                    Page.LOGS -> LogsScreen(javy) { go(Page.SETTINGS) }
                     Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
                     Page.CUSTOMIZE -> CustomizeScreen(javy, if (tabs) null else ({ go(if (settingsOnly) Page.SETTINGS else Page.HOME) }))
                     // The phone goes home to show the run (owner).
@@ -141,7 +142,7 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
                 } }
             }
         }
-        val tab = if (current == Page.MODELS) Page.SETTINGS else current
+        val tab = if (current == Page.MODELS || current == Page.LOGS) Page.SETTINGS else current
         if (rail) Row(Modifier.fillMaxSize()) { JavyRail(tab) { go(it) }; Pages(Modifier.weight(1f).fillMaxHeight()) }
         else Column(Modifier.fillMaxSize()) {
             Pages(Modifier.weight(1f).fillMaxWidth())
@@ -407,7 +408,7 @@ private fun Choice(options: List<Pair<String, String>>, selected: String, onSele
 
 @Composable
 private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Unit = {}, onCustomize: (() -> Unit)? = null,
-                           onWorkflows: (() -> Unit)? = null) = Screen("Settings", onBack) {
+                           onWorkflows: (() -> Unit)? = null, onLogs: () -> Unit = {}) = Screen("Settings", onBack) {
     val s by javy.settings.collectAsState()
     val vaEngine by javy.va.collectAsState()
     val vpuEngine by javy.vpu.collectAsState()
@@ -434,28 +435,6 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             Text(tr("Step-by-step routines Jav runs for you"), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
         }
         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
-    }
-
-    Section("Javy") {
-        SwitchRow("Listening", null, s.listening) { javy.setListening(it) }
-        SwitchRow("Wake chime", null, s.chime) { on ->
-            javy.updateSettings { it.copy(chime = on) }
-            if (on) runCatching { javy.platform.playChime(s.wakeSound) }
-        }
-        if (s.chime) Choice(Chime.sounds, s.wakeSound) { id ->
-            javy.updateSettings { it.copy(wakeSound = id) }
-            runCatching { javy.platform.playChime(id) }
-        }
-        SwitchRow("Enable typing box", if (javy.platform.kind == "android") tr("In the overlay") else null, s.typeBoxOn(javy.platform.kind)) { on ->
-            javy.updateSettings { it.copy(typeBox = on) }
-        }
-        if (javy.platform.kind == "android") SwitchRow("Open on wake word", null, s.openOnWake) { on ->
-            javy.updateSettings { it.copy(openOnWake = on) }
-        }
-        if (javy.platform.kind == "android") Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Blob position"), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            Choice(listOf("bottom" to "Bottom", "top" to "Top"), s.blobPosition) { p -> javy.updateSettings { it.copy(blobPosition = p) } }
-        }
     }
 
     // Jav's own voice volume (owner), on top of the system volume. Letting go plays a short line at that volume.
@@ -560,6 +539,12 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             // Talking over the finished answer (owner): on = always; off = the choice above covers it too.
             SwitchRow("Interrupt while speaking", null, cfg.interruptSpeaking) { on ->
                 javy.saveBrain(cfg.copy(interruptSpeaking = on), restart = false)
+            }
+        }
+        // Owner: "limited to about 5 sub steps": a ceiling only, Jav answers as soon as it can.
+        Section("Steps per request") {
+            Choice(listOf("6" to "6", "10" to "10", "15" to "15", "20" to "20", "30" to "30"), cfg.maxSteps.toString()) { v ->
+                javy.saveBrain(cfg.copy(maxSteps = v.toInt()), restart = false)
             }
         }
         Section("Suggestions") {
@@ -712,6 +697,18 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
     }
 
     javy.platform.ExtraSettings()
+
+    // Owner: a button to view the logs.
+    Section("Logs") {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onLogs() }.padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("View logs"), color = Color.White, fontSize = 16.sp)
+                Text(tr("What Jav heard, decided and did lately"), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+            }
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
+        }
+    }
 }
 
 private val LEVELS = listOf(jav.dcm.Levels.OFF to "Disable", jav.dcm.Levels.ASK to "Ask", jav.dcm.Levels.ON to "Enable")
@@ -860,6 +857,29 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Customi
     val brain by javy.brain.collectAsState()
     val vaEngine by javy.va.collectAsState()
     val snap by javy.vaSnapshot.collectAsState()
+
+    // Wake chime … Blob position (owner: they belong in Customize, not Settings).
+    // No Listening switch here (owner: the pill, the tile and the tray have it).
+    Section("Javy") {
+        SwitchRow("Wake chime", null, s.chime) { on ->
+            javy.updateSettings { it.copy(chime = on) }
+            if (on) runCatching { javy.platform.playChime(s.wakeSound) }
+        }
+        if (s.chime) Choice(Chime.sounds, s.wakeSound) { id ->
+            javy.updateSettings { it.copy(wakeSound = id) }
+            runCatching { javy.platform.playChime(id) }
+        }
+        SwitchRow("Enable typing box", if (javy.platform.kind == "android") tr("In the overlay") else null, s.typeBoxOn(javy.platform.kind)) { on ->
+            javy.updateSettings { it.copy(typeBox = on) }
+        }
+        if (javy.platform.kind == "android") SwitchRow("Open on wake word", null, s.openOnWake) { on ->
+            javy.updateSettings { it.copy(openOnWake = on) }
+        }
+        if (javy.platform.kind == "android") Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Blob position"), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Choice(listOf("bottom" to "Bottom", "top" to "Top"), s.blobPosition) { p -> javy.updateSettings { it.copy(blobPosition = p) } }
+        }
+    }
 
     Section("Colour") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {

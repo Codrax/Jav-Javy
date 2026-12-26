@@ -174,3 +174,7 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   closed at once.
 - Allow buttons: `SpecialAccess.requestFor` asks for that capability's own permissions; denied twice → app info.
 
+- Logs (owner): Settings → View logs (`Logs.kt`, Page.LOGS): the in-memory logs of voice activation, speech, the brain
+  and device control merged, newest first, filter by module, debug lines optional, Copy. Steps per request (owner: 15 by
+  default, a ceiling only): Settings → Steps per request (the brain's `maxSteps`). Wake chime, typing box, open on wake
+  and blob position live in Customize (owner); no Listening switch in the pages (pill, tile and tray have it).
