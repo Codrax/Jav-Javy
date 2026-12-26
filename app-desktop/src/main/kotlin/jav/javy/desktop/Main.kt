@@ -68,6 +68,7 @@ import jav.javy.Javy
 import jav.javy.JavyApp
 import jav.javy.JavyJson
 import jav.javy.JavyPanel
+import jav.javy.InputBar
 import jav.javy.JavyPlatform
 import jav.javy.JavySettings
 import jav.javy.Phase
@@ -471,7 +472,9 @@ private fun Overlay(javy: Javy) {
     val wokeAt by javy.wokeAt.collectAsState()
     val newest = turns.shown().firstOrNull()?.id
     LaunchedEffect(wokeAt, newest) { dismissed = false }
-    val visible = (now - lastActive < 9_000 || focused || hovered) && !hidden && !dismissed
+    // Where the typing window sits (screen, AWT units), while it's open: the popup can't take the keyboard itself.
+    var typeAt by remember { mutableStateOf<java.awt.Rectangle?>(null) }
+    val visible = (now - lastActive < 9_000 || focused || hovered || typeAt != null) && !hidden && !dismissed
     // Slides and fades in / out (owner: it just appeared); the window stays up until the exit animation is done.
     val shown by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f,
         if (visible) androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing) else androidx.compose.animation.core.tween(180))
@@ -524,6 +527,10 @@ private fun Overlay(javy: Javy) {
                 .animateContentSize(androidx.compose.animation.core.tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                 .padding(vertical = 14.dp)) {
                 JavyPanel(javy, blobTop = true, modifier = Modifier.fillMaxWidth(), blobSize = 120.dp, onDark = true, onlyRecent = true, fill = false, floating = true,
+                    typeElsewhere = { r ->
+                        val d = density
+                        typeAt = java.awt.Rectangle(window.x + (r.left / d).toInt(), window.y + (r.top / d).toInt(), (r.width / d).toInt(), (r.height / d).toInt())
+                    },
                     onBlankTap = {
                         // Like closing the phone's overlay yourself: what's still running is stopped.
                         if (working || phase == Phase.THINKING) javy.cancel()
@@ -531,6 +538,38 @@ private fun Overlay(javy: Javy) {
                     })
             }
         }
+    }
+    typeAt?.let { at -> TypingWindow(javy, at) { typeAt = null; lastActive = System.currentTimeMillis() } }
+}
+
+/**
+ * The PC popup's type box, for real (owner: "can't type"): KWin never gives the keyboard to the popup (override-redirect,
+ * so a wake word never steals your typing), so a click on its type box opens this small ordinary window right over it,
+ * which KWin focuses. Enter sends, Esc or clicking elsewhere closes it.
+ */
+@androidx.compose.runtime.Composable
+private fun TypingWindow(javy: Javy, at: java.awt.Rectangle, close: () -> Unit) {
+    Window(
+        visible = true,
+        onKeyEvent = { e -> if (e.key == Key.Escape) { close(); true } else false },
+        create = {
+            ComposeWindow().apply {
+                type = java.awt.Window.Type.UTILITY   // tilers and the taskbar leave utility windows alone
+                isUndecorated = true
+                isTransparent = true
+                isAlwaysOnTop = true
+                title = "Javy typing"
+                setBounds(at)
+                addWindowFocusListener(object : java.awt.event.WindowAdapter() {
+                    override fun windowLostFocus(e: java.awt.event.WindowEvent?) { close() }
+                })
+            }
+        },
+        dispose = { it.dispose() },
+    ) {
+        LaunchedEffect(Unit) { window.toFront(); window.requestFocus() }
+        // The same white box as the popup's, laid out the same way (the window has the popup box's bounds).
+        InputBar(javy, onDark = true, floating = true, autoFocus = true, onSent = close)
     }
 }
 

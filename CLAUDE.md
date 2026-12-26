@@ -126,3 +126,6 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Suggestion pills (owner): under a finished answer, outside the card's scroll (a long answer hid them on the phone): links
   with a link icon (site address, or a found file / folder opened on its device), then short replies that send themselves
   as typed input (`Javy.useSuggestion`). Settings → Suggestions (the brain's `suggestions`, no restart).
+- PC popup typing (owner: "can't type"): KWin never gives the keyboard to the override-redirect popup, so a click on its type
+  box opens `TypingWindow`, a small ordinary UTILITY window exactly over the box (bounds from `JavyPanel.typeElsewhere`),
+  which KWin focuses; Enter sends, Esc / focus lost closes it.

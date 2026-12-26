@@ -69,6 +69,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -116,6 +119,11 @@ fun JavyPanel(
      * the answer and the type box are separate white cards with shadows and smaller corners.
      */
     floating: Boolean = false,
+    /**
+     * The PC popup can't take the keyboard (KWin never focuses an override-redirect window): a click on its type box calls
+     * this with the box's bounds in the window (px) and the platform opens a small window there that can.
+     */
+    typeElsewhere: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
 ) {
     val settings by javy.settings.collectAsState()
     val legible = TextStyle()   // the PC popup: the shared shadow behind the blob and the words, none of their own (owner)
@@ -210,7 +218,7 @@ fun JavyPanel(
                 // The PC popup (owner): the type box only once the answer is done (not while listening or working).
                 val ready = !floating || (phase != Phase.LISTENING && phase != Phase.THINKING && (turn == null || turn.finished))
                 AnimatedVisibility(ready, enter = fadeIn(SafeTween()) + androidx.compose.animation.expandVertically(SafeTween()), exit = fadeOut(SafeTween()) + androidx.compose.animation.shrinkVertically(SafeTween())) {
-                    InputBar(javy, onDark, floating = floating)
+                    InputBar(javy, onDark, floating = floating, typeElsewhere = typeElsewhere)
                 }
             }
         } else {
@@ -417,20 +425,25 @@ fun labelFor(a: PlannedAction): String {
 
 /** The small text box with a send arrow, for when you'd rather type. */
 @Composable
-fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier, floating: Boolean = false) {
+fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier, floating: Boolean = false,
+             typeElsewhere: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, autoFocus: Boolean = false, onSent: () -> Unit = {}) {
     var text by rememberSaveable { mutableStateOf("") }
     val bg = if (floating) Color.White else if (onDark) Color.White.copy(alpha = 0.1f) else Color(0xFFF0F0F5)
     val fg = if (onDark && !floating) Color.White else Ink
     val shape = RoundedCornerShape(if (floating) 14.dp else 26.dp)
-    fun send() { if (text.isNotBlank()) { javy.send(text); text = "" } }
-    Row(modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = 16.dp)
+    fun send() { if (text.isNotBlank()) { javy.send(text); text = ""; onSent() } }
+    var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    if (autoFocus) LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
+    Row(modifier.onGloballyPositioned { bounds = it.boundsInWindow() }
+        .then(if (typeElsewhere != null) Modifier.clickable { typeElsewhere(bounds) } else Modifier).fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = 16.dp)
         .then(if (floating) Modifier.shadow(8.dp, shape, ambientColor = Color.Black.copy(alpha = 0.3f)) else Modifier).clip(shape).background(bg)
         .padding(start = 18.dp, end = 6.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (text.isEmpty()) Text(tr("Type…"), color = fg.copy(alpha = 0.45f), fontSize = 16.sp)
-            BasicTextField(text, { text = it }, singleLine = true, textStyle = TextStyle(color = fg, fontSize = 16.sp),
+            if (typeElsewhere == null) BasicTextField(text, { text = it }, singleLine = true, textStyle = TextStyle(color = fg, fontSize = 16.sp),
                 cursorBrush = SolidColor(fg), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth())
+                keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth().focusRequester(focus))
         }
         val accent = javy.settings.collectAsState().value.themeColor.asColor()
         Box(Modifier.size(40.dp).clip(CircleShape).background(if (text.isBlank()) fg.copy(alpha = 0.12f) else accent)
