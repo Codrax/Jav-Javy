@@ -113,7 +113,12 @@ Javy: Jav's voice activation, speech recognition, brain and device control in on
   --jav <dir>          the folder with the module repos (models are read from there; default: ..)
   --config-dir <dir>   Javy's settings (default: ~/.config/javy; device identities stay in ~/.config/jav-dcm, jav-brain)
   --mic <name>         capture device (substring)
-  --settings           open the settings window at start (otherwise: only the tray icon and the overlay)
+  --settings           open the settings window (otherwise: only the tray icon and the overlay)
+  --wake               start listening (as if the wake word was heard)
+  --say <text>         type something to Jav
+  --quit               close the running Javy
+
+Only one Javy runs: starting it again hands these options to the running one (no option = open its settings).
   --no-dcm             don't run device control here (e.g. the standalone one is running)
 """
 
@@ -130,6 +135,9 @@ private fun log(module: String, level: String, msg: String) = println("${LocalTi
 fun main(args: Array<String>) {
     val opts = parseArgs(args)
     if ("help" in opts) { println(USAGE.trimIndent()); return }
+    opts["icons"]?.let { writeAndroidIcons(File(it)); return }
+    if ("render-png" !in opts && SingleInstance.forward(args)) { println("Javy is already running: passed it on."); return }
+    if ("quit" in opts) { println("Javy isn't running."); return }
     val root = File(opts["jav"] ?: "..").canonicalFile
     val xdg = File(System.getenv("XDG_CONFIG_HOME")?.ifBlank { null } ?: (System.getProperty("user.home") + "/.config"))
     val conf = File(opts["config-dir"] ?: File(xdg, "javy").path).apply { mkdirs() }
@@ -172,7 +180,8 @@ fun main(args: Array<String>) {
             val f = File(c.model.path).let { if (it.isAbsolute) it else File(brainModels, c.model.path) }
             LocalLlm.open(f.absolutePath, c.model.contextSize, c.model.threads, { startup += it }, if (c.model.processor == "cpu") 0 else c.model.gpuLayers)
         }
-        return BrainRuntime.start(c, llm, conf, linkDir, startup)
+        // An unknown / changed proxy certificate: refused, and the owner asked (the warning window below).
+        return BrainRuntime.start(c, llm, conf, linkDir, startup, askTrust = jav.javy.ProxyTrust::ask)
     }
     var run = startBrain(brainCfg)
     val brainFlow = MutableStateFlow<Supervisor?>(run.brain)
@@ -207,6 +216,7 @@ fun main(args: Array<String>) {
     // The settings window: --settings, the tray's "Settings", or "Jav, open your settings" (the brain's app.settings).
     val settingsOpen = MutableStateFlow("settings" in opts)
     val settingsAsked = MutableStateFlow(0)
+    val aboutOpen = MutableStateFlow(false)
     val platform = object : JavyPlatform {
         override val kind = "desktop"
         override val processors = listOf("auto", "gpu", "cpu")
@@ -225,6 +235,7 @@ fun main(args: Array<String>) {
         }
         override fun playChime() = playPcm(Chime.pcm, Chime.RATE)
         override fun openSettings() { settingsOpen.value = true; settingsAsked.value++ }
+        override fun quit() { Thread { Thread.sleep(2500); exitProcess(0) }.start() }
     }
     val javy = Javy(settings, platform, MutableStateFlow(va), MutableStateFlow(vpu), brainFlow, MutableStateFlow(dcm))
     va.start()
@@ -264,36 +275,60 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
 
+    // Later starts of Javy hand their options to this one.
+    SingleInstance.serve { a ->
+        val o = parseArgs(a)
+        when {
+            "quit" in o -> exitProcess(0)
+            "say" in o -> javy.send(o.getValue("say"))
+            "wake" in o -> javy.wake()
+            else -> platform.openSettings()
+        }
+    }
+
+    // The tray: native StatusNotifierItem where there's a host for it (KDE, …), else AWT's (Windows).
+    fun tip(on: Boolean) = "Javy · " + if (on) "listening" else "not listening"
+    val trayItems = listOf(TrayItem("Settings") { platform.openSettings() }, TrayItem("About") { aboutOpen.value = true }, null,
+        TrayItem("Quit") { exitProcess(0) })
+    val toggle = { javy.setListening(!javy.settings.value.listening) }
+    val sni = if (isWindows) null else SniTray.start(javy.settings.value.listening, tip(javy.settings.value.listening), trayItems, toggle)
+    sni?.let { t -> scope.launch { javy.settings.collect { t.update(it.listening, tip(it.listening)) } } }
+
     application {
         val showSettings by settingsOpen.collectAsState()
         val asked by settingsAsked.collectAsState()
-        var about by remember { mutableStateOf(false) }
+        val about by aboutOpen.collectAsState()
         val s by javy.settings.collectAsState()
-        val quit = { exitApplication(); exitProcess(0) }
 
-        // Left click: listening on/off (the icon is grey when off). Right click: the menu.
-        Tray(
+        // Left click: listening on/off (the icon is a dark slashed blob when off). Right click: the menu.
+        if (sni == null) Tray(
             icon = remember(s.listening) { blobIcon(s.listening) },
-            tooltip = "Javy" + if (s.listening) " · listening" else " · not listening",
-            onAction = { javy.setListening(!javy.settings.value.listening) },
-            menu = {
-                Item("Settings", onClick = { platform.openSettings() })
-                Item("About", onClick = { about = true })
-                Separator()
-                Item("Quit", onClick = { quit() })
-            },
+            tooltip = tip(s.listening),
+            onAction = toggle,
+            menu = { trayItems.forEach { if (it == null) Separator() else Item(it.label, onClick = it.onClick) } },
         )
 
-        if (showSettings) Window(onCloseRequest = { settingsOpen.value = false }, title = "Javy settings",
+        // A dialog-type window: window managers (and tiling scripts) float it instead of tiling it.
+        if (showSettings) DialogWindow(onCloseRequest = { settingsOpen.value = false }, title = "Javy settings",
             icon = remember { blobIcon(true, 256) },
-            state = rememberWindowState(width = 560.dp, height = 860.dp, position = WindowPosition(Alignment.Center))) {
+            state = rememberDialogState(size = DpSize(560.dp, 860.dp), position = WindowPosition(Alignment.Center))) {
             LaunchedEffect(asked) { window.toFront(); window.requestFocus() }
-            JavyApp(javy, page = jav.javy.Page.SETTINGS, settingsOnly = true)
+            JavyApp(javy, page = jav.javy.Page.SETTINGS, settingsOnly = true, showCertDialog = false)
         }
 
-        if (about) DialogWindow(onCloseRequest = { about = false }, title = "About Javy", resizable = false,
+        if (about) DialogWindow(onCloseRequest = { aboutOpen.value = false }, title = "About Javy", resizable = false,
             state = rememberDialogState(size = DpSize(380.dp, 300.dp), position = WindowPosition(Alignment.Center))) {
             About(javy)
+        }
+
+        // The proxy certificate warning: its own window, on top, can't be missed.
+        val cert by jav.javy.ProxyTrust.prompt.collectAsState()
+        cert?.let { p ->
+            DialogWindow(onCloseRequest = { jav.javy.ProxyTrust.reject(p) }, title = "Javy: check the proxy's certificate",
+                alwaysOnTop = true, resizable = false, icon = remember { blobIcon(true, 256) },
+                state = rememberDialogState(size = DpSize(620.dp, 560.dp), position = WindowPosition(Alignment.Center))) {
+                jav.javy.JavyTheme { Box(Modifier.fillMaxSize().background(Color(0xFF16161D))) { jav.javy.ProxyCertWarning(javy, p) } }
+            }
         }
 
         Overlay(javy)
@@ -376,6 +411,51 @@ private fun Overlay(javy: Javy) {
  */
 private fun blobIcon(active: Boolean, size: Int = 64): BitmapPainter = BitmapPainter(blobImage(active, size).toComposeImageBitmap())
 
+/**
+ * `--icons <app-android/src/main/res>`: Javy's launcher icon from the same blob (owner: the app icon is the blob).
+ * Adaptive icon: dark background + the blob as foreground (inside the 66/108 safe zone) + a monochrome silhouette
+ * for themed icons; plain round PNGs for older launchers.
+ */
+private fun writeAndroidIcons(res: File) {
+    val densities = listOf("mdpi" to 1f, "hdpi" to 1.5f, "xhdpi" to 2f, "xxhdpi" to 3f, "xxxhdpi" to 4f)
+    fun canvas(px: Int, blobPx: Int, mono: Boolean): BufferedImage {
+        val out = BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB)
+        val blob = blobImage(true, blobPx)
+        if (mono) for (y in 0 until blobPx) for (x in 0 until blobPx) {
+            val a = blob.getRGB(x, y) ushr 24
+            blob.setRGB(x, y, (a shl 24) or 0xFFFFFF)
+        }
+        val g = out.createGraphics()
+        g.drawImage(blob, (px - blobPx) / 2, (px - blobPx) / 2, null)
+        g.dispose()
+        return out
+    }
+    for ((d, f) in densities) {
+        val dir = File(res, "mipmap-$d").apply { mkdirs() }
+        val fg = (108 * f).toInt()
+        val blob = (78 * f).toInt()   // the blob's body is 56/64 of the image: ~68 dp across, inside the safe zone
+        javax.imageio.ImageIO.write(canvas(fg, blob, false), "png", File(dir, "ic_launcher_foreground.png"))
+        javax.imageio.ImageIO.write(canvas(fg, blob, true), "png", File(dir, "ic_launcher_monochrome.png"))
+        javax.imageio.ImageIO.write(blobImage(true, (48 * f).toInt()), "png", File(dir, "ic_launcher.png"))
+    }
+    File(res, "mipmap-anydpi-v26").mkdirs()
+    val adaptive = """<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated by app-desktop with the icons option: the same blob as the PC tray. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/javy_icon_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>
+</adaptive-icon>
+"""
+    File(res, "mipmap-anydpi-v26/ic_launcher.xml").writeText(adaptive)
+    File(res, "values/icon_colors.xml").writeText("""<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="javy_icon_background">#FF120F1C</color>
+</resources>
+""")
+    println("Icons written to $res")
+}
+
 internal fun blobImage(active: Boolean, size: Int): BufferedImage {
     val img = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
     val g = img.createGraphics()
@@ -423,7 +503,7 @@ private fun playPcm(pcm: ShortArray, rate: Int) {
 
 private fun parseArgs(args: Array<String>): Map<String, String> {
     val out = mutableMapOf<String, String>()
-    val flags = setOf("settings", "background", "no-dcm", "help")
+    val flags = setOf("settings", "wake", "quit", "background", "no-dcm", "help")
     var i = 0
     while (i < args.size) {
         val k = args[i].removePrefix("--")

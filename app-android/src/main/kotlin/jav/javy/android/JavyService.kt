@@ -38,6 +38,9 @@ class JavyService : Service() {
         ServiceCompat.startForeground(this, ID, notification(this), types)
         running = true
         VpuHolder.start(this)
+        // An unknown / changed proxy certificate: refused, and the owner asked (a big warning in Javy + a notification).
+        BrainHolder.askTrust = jav.javy.ProxyTrust::ask
+        jav.javy.ProxyTrust.onPrompt = { p -> certNotification(this, p.pinned.isNotEmpty()) }
         BrainHolder.start(this)
         if (mic) VaHolder.start(this)
         DcmHolder.onAction = { refresh(it) }
@@ -78,6 +81,22 @@ class JavyService : Service() {
 
         fun refresh(ctx: Context) {
             if (running) ctx.getSystemService(NotificationManager::class.java).notify(ID, notification(ctx))
+        }
+
+        private const val ALERTS = "javy-alerts"
+
+        /** "Check the proxy's certificate": opens Javy, where the warning is waiting. */
+        fun certNotification(ctx: Context, changed: Boolean) {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(ALERTS) == null)
+                nm.createNotificationChannel(NotificationChannel(ALERTS, "Javy warnings", NotificationManager.IMPORTANCE_HIGH))
+            val open = android.app.PendingIntent.getActivity(ctx, 3, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+            nm.notify(7791, NotificationCompat.Builder(ctx, ALERTS)
+                .setSmallIcon(android.R.drawable.stat_sys_warning)
+                .setContentTitle(if (changed) "The proxy's certificate changed" else "Unrecognized proxy certificate")
+                .setContentText("Javy isn't talking to the proxy until you check it. Tap to review.")
+                .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(open).build())
         }
 
         private fun notification(ctx: Context): Notification {

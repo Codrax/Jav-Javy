@@ -1,4 +1,5 @@
 [versions]
+dbus-java = "5.2.2"
 kotlin = "2.5.0"
 agp = "9.5.3"
 compose-mp = "1.13.0"
@@ -9,6 +10,8 @@ activity-compose = "1.13.1"
 androidx-core = "1.20.0"
 
 [libraries]
+dbus-java-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbus-java" }
+dbus-java-unixsocket = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbus-java" }
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }

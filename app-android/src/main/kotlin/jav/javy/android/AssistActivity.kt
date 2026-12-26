@@ -1,10 +1,16 @@
 package jav.javy.android
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,15 +20,24 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import jav.javy.JavyPanel
 import jav.javy.JavyTheme
 import jav.javy.Phase
+import jav.javy.asColor
 import jav.javy.finished
 import jav.javy.shown
 import kotlinx.coroutines.delay
@@ -30,42 +45,95 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * The assistant overlay (power-button hold, assist gesture): see-through, the blob at the bottom (or top), Jav
- * listening right away. Tap outside to close; it closes by itself a while after the conversation ends.
+ * The assistant overlay (power-button hold, assist gesture, the wake word): see-through, the blob at the bottom (or
+ * top), Jav listening right away. It opens with a bloom: the scrim fades in, a glow of the theme colour rises from
+ * the edge, the panel springs up from it (slight overshoot); closing plays it backwards. Tap outside or Back closes;
+ * it closes by itself a while after the conversation ends.
  */
 class AssistActivity : ComponentActivity() {
+    private var closeRequest: (() -> Unit)? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(false)
         JavyService.start(this)
         val javy = JavyRuntime.get(this)
-        wake()
+        if (!fromWake(intent)) wake()
         setContent {
             val s by javy.settings.collectAsState()
             val phase by javy.phase.collectAsState()
             val turns by javy.turns.collectAsState()
             val top = s.blobPosition == "top"
+            val open = remember { Animatable(0f) }     // 0 = closed, 1 = open (springs a bit past it)
+            val scrim = remember { Animatable(0f) }
+            val scope = rememberCoroutineScope()
+            var closing by remember { mutableStateOf(false) }
+            fun close() {
+                if (closing) return
+                closing = true
+                scope.launch {
+                    launch { scrim.animateTo(0f, tween(260)) }
+                    open.animateTo(0f, tween(240))
+                    finish()
+                    @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+                }
+            }
+            closeRequest = ::close
+            LaunchedEffect(Unit) {
+                launch { scrim.animateTo(1f, tween(320)) }
+                open.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow))
+            }
             // Close ~8 s after Jav is done and no longer listening.
             LaunchedEffect(phase, turns) {
                 val busy = phase == Phase.LISTENING || phase == Phase.THINKING || turns.shown().firstOrNull()?.finished == false
-                if (!busy) { delay(8_000); finish() }
+                if (!busy) { delay(8_000); close() }
             }
+            BackHandler { close() }
+            val rise = with(LocalDensity.current) { 140.dp.toPx() }
+            val glow = s.themeColor.asColor()
             JavyTheme {
                 Box(Modifier.fillMaxSize()
+                    .graphicsLayer { alpha = scrim.value }
                     .background(Brush.verticalGradient(if (top) listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent)
                         else listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
-                    .clickable(remember { MutableInteractionSource() }, null) { finish() }) {
-                    JavyPanel(javy, top, Modifier.fillMaxSize().safeDrawingPadding(), blobSize = 190.dp, onDark = true, onlyRecent = true)
+                    // The theme colour glowing from the edge the blob comes from.
+                    .drawBehind {
+                        val r = size.width * (0.55f + 0.35f * open.value.coerceIn(0f, 1.2f))
+                        val c = Offset(size.width / 2, if (top) 0f else size.height)
+                        drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.38f * open.value.coerceIn(0f, 1f)), Color.Transparent), c, r), r, c)
+                    }
+                    .clickable(remember { MutableInteractionSource() }, null) { close() }) {
+                    Box(Modifier.fillMaxSize().graphicsLayer {
+                        val p = open.value
+                        alpha = p.coerceIn(0f, 1f)
+                        translationY = (1f - p) * rise * (if (top) -1f else 1f)
+                        val sc = 0.82f + 0.18f * p
+                        scaleX = sc; scaleY = sc
+                        transformOrigin = TransformOrigin(0.5f, if (top) 0f else 1f)
+                    }) {
+                        JavyPanel(javy, top, Modifier.fillMaxSize().safeDrawingPadding(), blobSize = 190.dp, onDark = true, onlyRecent = true)
+                    }
+                    jav.javy.ProxyCertDialog(javy)
                 }
             }
         }
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); wake() }
+    override fun onResume() { super.onResume(); Visible.assist = true }
+    override fun onPause() { Visible.assist = false; super.onPause() }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (!fromWake(intent)) wake() }
+
+    /** Opened by the wake word: the session is already open, don't start another. */
+    private fun fromWake(i: Intent?) = i?.getBooleanExtra(EXTRA_FROM_WAKE, false) == true
 
     private fun wake() {
         val javy = JavyRuntime.get(this)
         lifecycleScope.launch { javy.va.first { it != null }; javy.wake() }
     }
-}
 
+    companion object {
+        const val EXTRA_FROM_WAKE = "fromWake"
+    }
+}

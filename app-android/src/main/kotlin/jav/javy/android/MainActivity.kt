@@ -68,8 +68,8 @@ class MainActivity : ComponentActivity() {
         if (intent.getStringExtra(EXTRA_PAGE) == "settings") pageSetter(Page.SETTINGS)
     }
 
-    override fun onResume() { super.onResume(); Grants.attach(this) }
-    override fun onPause() { Grants.detach(this); super.onPause() }
+    override fun onResume() { super.onResume(); Visible.main = true; Grants.attach(this) }
+    override fun onPause() { Visible.main = false; Grants.detach(this); super.onPause() }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {

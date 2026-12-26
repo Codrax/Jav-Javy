@@ -14,7 +14,13 @@ data class JavySettings(
     val blobPosition: String = "bottom",
     /** The blob's colour (ARGB). Its gradient is built around it. */
     val themeColor: Long = 0xFF7C5CFF,
+    /** The "Type to Jav" box under the answer. Null = the default: off on the phone, on on the PC (owner's call). */
+    val typeBox: Boolean? = null,
+    /** Phone: the wake word brings up the assistant overlay over whatever is on screen (owner's call: on by default). */
+    val openOnWake: Boolean = true,
 )
+
+fun JavySettings.typeBoxOn(platformKind: String) = typeBox ?: (platformKind != "android")
 
 val JavyJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 

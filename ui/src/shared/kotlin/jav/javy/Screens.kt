@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -83,7 +84,7 @@ fun JavyTheme(content: @Composable () -> Unit) {
 @Composable
 /** [settingsOnly]: the PC's settings window: Settings with Customize one tap away, no home screen (the overlay is Jav there). */
 fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean? = null, page: Page = Page.HOME, onPage: (Page) -> Unit = {},
-            settingsOnly: Boolean = false) {
+            settingsOnly: Boolean = false, showCertDialog: Boolean = true) {
     var current by remember(page) { mutableStateOf(page) }
     fun go(p: Page) { current = p; onPage(p) }
     val settings by javy.settings.collectAsState()
@@ -93,6 +94,62 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
                 Page.HOME -> if (settingsOnly) SettingsScreen(javy, null) { go(Page.CUSTOMIZE) } else Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) })
                 Page.SETTINGS -> if (settingsOnly) SettingsScreen(javy, null) { go(Page.CUSTOMIZE) } else SettingsScreen(javy, { go(Page.HOME) })
                 Page.CUSTOMIZE -> CustomizeScreen(javy) { go(if (settingsOnly) Page.SETTINGS else Page.HOME) }
+            }
+        }
+        if (showCertDialog) ProxyCertDialog(javy)
+    }
+}
+
+/** The certificate warning as a dialog over Javy's screens (the PC shows [ProxyCertWarning] in its own window). */
+@Composable
+fun ProxyCertDialog(javy: Javy) {
+    val p by ProxyTrust.prompt.collectAsState()
+    p?.let { prompt ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = {}, properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
+            Box(Modifier.padding(20.dp).widthIn(max = 560.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF16161D))) {
+                ProxyCertWarning(javy, prompt)
+            }
+        }
+    }
+}
+
+/** The big warning: what happened, the fingerprint(s), and Trust / Don't trust. */
+@Composable
+fun ProxyCertWarning(javy: Javy, p: CertPrompt, modifier: Modifier = Modifier) {
+    val changed = p.pinned.isNotEmpty()
+    val brain by javy.brain.collectAsState()
+    val danger = Color(0xFFFF5A5F)
+    val amber = Color(0xFFFFB443)
+    val accent = if (changed) danger else amber
+    Column(modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Warning, null, tint = accent, modifier = Modifier.size(40.dp))
+            Text(if (changed) "The proxy's certificate changed" else "Unrecognized proxy certificate",
+                color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
+        }
+        val proxy = brain?.config?.capUrl.orEmpty().ifBlank { "the proxy" }
+        Text(
+            if (changed) "The certificate of $proxy is not the one you trusted before. That happens when the proxy was " +
+                "reinstalled or got a new certificate, but it is also exactly what someone intercepting the connection " +
+                "would look like. Javy stopped talking to the proxy: nothing was sent, not your password."
+            else "Javy is connecting to $proxy for the first time and can't tell yet that it's really your proxy. Nothing " +
+                "was sent, not your password.",
+            color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
+        Text(if (changed) "Only trust the new certificate if you changed the proxy yourself and the fingerprint below matches the one it prints when it starts (\"TLS fingerprint …\")."
+            else "Trust it only if the fingerprint below matches the one your proxy prints when it starts (\"TLS fingerprint …\").",
+            color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        @Composable fun Fp(label: String, fp: String, color: Color) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.06f)).padding(12.dp)) {
+            Text(label, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+            Text(fp, color = color, fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+        }
+        Fp(if (changed) "New certificate (SHA-256)" else "Certificate (SHA-256)", p.seen, Color.White)
+        if (changed) Fp("The one you trusted", p.pinned, Color.White.copy(alpha = 0.6f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+            OutlinedButton({ ProxyTrust.reject(p) }) { Text("Don't trust", color = Color.White) }
+            Button({ ProxyTrust.trust(javy, p) }, colors = ButtonDefaults.buttonColors(containerColor = accent)) {
+                Text(if (changed) "Trust the new certificate" else "Trust this certificate", color = Color.Black)
             }
         }
     }
@@ -203,6 +260,12 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onCustomize: (() -
         SwitchRow("Wake chime", "A soft crystal sound when Jav wakes up.", s.chime) { on ->
             javy.updateSettings { it.copy(chime = on) }
             if (on) runCatching { javy.platform.playChime() }
+        }
+        SwitchRow("Type to Jav", "A text box under the answer, to type instead of speaking.", s.typeBoxOn(javy.platform.kind)) { on ->
+            javy.updateSettings { it.copy(typeBox = on) }
+        }
+        if (javy.platform.kind == "android") SwitchRow("Open on wake word", "Saying \"Jav\" brings Javy up over whatever is on screen.", s.openOnWake) { on ->
+            javy.updateSettings { it.copy(openOnWake = on) }
         }
         if (javy.platform.kind == "android") Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Blob position", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))

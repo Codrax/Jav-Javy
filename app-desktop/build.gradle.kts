@@ -15,6 +15,9 @@ dependencies {
     implementation("jav.dcm:app-desktop")
     implementation(compose.desktop.currentOs)
     implementation(libs.coroutines.swing)
+    // The KDE / freedesktop tray (StatusNotifierItem + dbusmenu): AWT's XEmbed tray has no working menu there.
+    implementation(libs.dbus.java.core)
+    implementation(libs.dbus.java.unixsocket)
     runtimeOnly("org.slf4j:slf4j-nop:2.0.17")
 }
 

@@ -46,6 +46,10 @@ interface JavyPlatform {
     @Composable fun ExtraSettings() {}
     /** "Jav, open settings" (the brain's app.settings): the PC opens its settings window, the phone the Settings page. */
     fun openSettings() {}
+    /** "Jav, close yourself" (the brain's app.quit): Javy shuts down after a moment (so the answer shows). */
+    fun quit() {}
+    /** Jav woke up (wake word, button, tap). The phone opens its assistant overlay ([JavySettings.openOnWake]). */
+    fun onWake() {}
 }
 
 /** The blob's mood. */
@@ -91,20 +95,25 @@ class Javy(
         }
     }.stateIn(scope, SharingStarted.Eagerly, Phase.IDLE)
 
+    private val _wokeAt = MutableStateFlow(0L)
+    /** When Jav last woke up: what was said and answered before that isn't shown any more (owner's call). */
+    val wokeAt: StateFlow<Long> = _wokeAt.asStateFlow()
+
     /** The assistant button / a tap on the blob opened a session while "listening" is off: stop again after it. */
     @Volatile private var listenOnce = false
 
     init {
-        // The chime: every wake (wake word or the assistant button).
+        // Every wake (wake word or the assistant button): the chime, and the last request leaves the screen.
         scope.launch {
             var seen = -1
             vaSnapshot.collect { s ->
+                if (seen >= 0 && s.wakeCount > seen) { _wokeAt.value = System.currentTimeMillis(); runCatching { platform.onWake() } }
                 if (seen >= 0 && s.wakeCount > seen && settings.value.chime) runCatching { platform.playChime() }
                 seen = s.wakeCount
             }
         }
         // The brain can open this app's settings ("Jav, open your settings").
-        scope.launch { brain.collect { it?.appActions = mapOf("app.settings" to { platform.openSettings() }) } }
+        scope.launch { brain.collect { it?.appActions = mapOf("app.settings" to { platform.openSettings() }, "app.quit" to { platform.quit() }) } }
         // "Listening" off: stop the engine as soon as it exists (the mic is released).
         scope.launch { va.collect { e -> if (e != null && !settings.value.listening) e.stop() } }
         // A one-off session ended: back to not listening.

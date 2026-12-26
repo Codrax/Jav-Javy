@@ -99,7 +99,8 @@ fun JavyPanel(
     modifier: Modifier = Modifier,
     blobSize: Dp = 220.dp,
     onDark: Boolean = true,
-    showInput: Boolean = true,
+    /** Null = the owner's "Type to Jav" setting. */
+    showInput: Boolean? = null,
     /** Only what's happening now (overlay); the home screen also keeps the last answer. */
     onlyRecent: Boolean = false,
     /** Take the whole height (screens) or only what the content needs (the PC overlay). */
@@ -111,7 +112,9 @@ fun JavyPanel(
     val turns by javy.turns.collectAsState()
     val live by javy.live.collectAsState()
     val va by javy.vaSnapshot.collectAsState()
-    val turn = turns.shown().firstOrNull()
+    val wokeAt by javy.wokeAt.collectAsState()
+    // A new wake clears the screen: only turns from after it.
+    val turn = turns.shown().firstOrNull()?.takeIf { it.startedAt >= wokeAt }
     // Live words: what the VPU hears right now, until the turn for it exists.
     val liveText = live?.takeIf { it.type == "live" && !it.text.isNullOrBlank() && (turn == null || (it.timestamp > turn.startedAt)) }?.text
     val now = remember(turns, va.now) { va.now.takeIf { it > 0 } ?: 0L }
@@ -151,11 +154,11 @@ fun JavyPanel(
         if (blobTop) {
             blob(); hint(); heard(); card()
             if (fill) Spacer(Modifier.weight(1f, fill = true))
-            if (showInput) InputBar(javy, onDark)
+            if (showInput ?: settings.typeBoxOn(javy.platform.kind)) InputBar(javy, onDark)
         } else {
             if (fill) Spacer(Modifier.weight(1f, fill = true))
             card(); heard(); hint(); blob()
-            if (showInput) InputBar(javy, onDark)
+            if (showInput ?: settings.typeBoxOn(javy.platform.kind)) InputBar(javy, onDark)
         }
     }
 }

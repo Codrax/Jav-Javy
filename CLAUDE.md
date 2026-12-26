@@ -34,6 +34,10 @@ app-desktop/   One process with all four modules, no main window (owner's call).
                content. Settings window (Settings with Customize one tap away) only on --settings, tray → Settings, or
                "Jav, open your settings" (the brain's app.settings). Tray: left click = listening on/off; menu = Settings,
                About, Quit. Icon: a green-pink blob, dark with a red slash when not listening (drawn in code: blobImage).
+               The tray is a native StatusNotifierItem + dbusmenu over D-Bus (SniTray.kt, dbus-java): AWT's XEmbed tray
+               only reaches KDE through xembedsniproxy (white background, menu never opens). AWT tray on Windows.
+               One Javy per user (SingleInstance.kt, a Unix socket in XDG_RUNTIME_DIR): a second start hands over its
+               options (--settings, --wake, --say, --quit; none = open settings) and exits.
 ```
 
 ## Commands
@@ -57,5 +61,17 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Faster finals (owner): VPU `fastFinals`, off by default, in Javy's Settings and the standalone VPU's.
 - "Open your settings" by voice: Javy adds `app.settings` to the brain's own device (`Supervisor.appActions`):
   the PC opens the settings window, the phone MainActivity on the Settings page.
+- "Close yourself" by voice: `app.quit` (the brain only lets it through for words about Jav itself: "close kcalc"
+  made the 4B quit Javy). PC exits after 2.5 s, the phone stops its service and process.
+- Proxy certificate (owner): Javy never trusts an unknown or changed proxy certificate silently. The brain runs in
+  ask-first mode (CapClient.askTrust → ProxyTrust): the connection is refused (nothing sent), a large warning shows
+  the fingerprint(s) (PC: its own always-on-top window; phone: a dialog + a high-priority notification), "Trust"
+  pins it (capFingerprint) and reconnects. The device link (pairing key, HMAC) was already safe against this.
+- A new wake clears the screen: only turns started after the last wake are shown (`Javy.wokeAt`).
+- "Type to Jav" box: a switch, default off on the phone and on on the PC. The wake chime peaks around −20 dBFS.
+- Phone: "Open on wake word" (default on) brings up AssistActivity when Jav wakes, through
+  VoiceInteractionService.showSession (only the default assistant may open a screen from the background). The overlay
+  animates itself (scrim fade, theme-colour glow, panel springs up; reversed on close; system animation off).
+- Launcher icon: the same blob, generated: `app-desktop --icons app-android/src/main/res` (adaptive + monochrome).
 - Default assistant: Android's role prompt where allowed, else its "Digital assistant app" settings. The session
   opens AssistActivity and hides itself.

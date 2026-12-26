@@ -35,7 +35,22 @@ object AssistantRole {
 }
 
 /** Only needed so Android offers Javy as the default assistant; the work happens in AssistActivity. */
-class JavyInteractionService : VoiceInteractionService()
+class JavyInteractionService : VoiceInteractionService() {
+    override fun onReady() { super.onReady(); current = this }
+    override fun onShutdown() { current = null; super.onShutdown() }
+
+    companion object {
+        @Volatile private var current: JavyInteractionService? = null
+
+        /**
+         * The wake word was heard: bring up the overlay over any app. Only the default assistant may open a screen
+         * from the background like this (showSession); false = Javy isn't the assistant (or not bound yet).
+         */
+        fun showFromWake(): Boolean = current?.let { s ->
+            runCatching { s.showSession(Bundle().apply { putBoolean(AssistActivity.EXTRA_FROM_WAKE, true) }, 0) }.isSuccess
+        } ?: false
+    }
+}
 
 class JavySessionService : VoiceInteractionSessionService() {
     override fun onNewSession(args: Bundle?): VoiceInteractionSession = JavySession(this)
@@ -46,6 +61,7 @@ class JavySession(ctx: Context) : VoiceInteractionSession(ctx) {
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         val i = Intent(context, AssistActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(AssistActivity.EXTRA_FROM_WAKE, args?.getBoolean(AssistActivity.EXTRA_FROM_WAKE) == true)
         runCatching { startAssistantActivity(i) }.onFailure { runCatching { context.startActivity(i) } }
         hide()
     }

@@ -93,6 +93,24 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }
 
+    override fun onWake() {
+        if (!JavyRuntime.get(ctx).settings.value.openOnWake || Visible.any) return
+        if (JavyInteractionService.showFromWake()) return
+        // Not the default assistant: Android only lets this through with "display over other apps".
+        runCatching {
+            ctx.startActivity(android.content.Intent(ctx, AssistActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(AssistActivity.EXTRA_FROM_WAKE, true))
+        }
+    }
+
+    override fun quit() {
+        Thread {
+            Thread.sleep(2500)
+            ctx.stopService(android.content.Intent(ctx, JavyService::class.java))
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }.start()
+    }
+
     override fun playChime() {
         Thread {
             runCatching {
@@ -137,4 +155,11 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
             }
         }
     }
+}
+
+/** Which Javy screens are showing (a wake doesn't open the overlay over Javy itself). */
+object Visible {
+    @Volatile var main = false
+    @Volatile var assist = false
+    val any get() = main || assist
 }
