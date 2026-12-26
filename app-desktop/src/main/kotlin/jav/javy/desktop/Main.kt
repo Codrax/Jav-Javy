@@ -291,9 +291,9 @@ fun main(args: Array<String>) {
         }
         shot(out, 520, 860) { JavyApp(javy) }
         shot(out.replace(".png", "-overlay.png"), 420, 640) {
-            Box(Modifier.width(420.dp).background(Color(0xFF5A6B7A)).padding(8.dp)) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xF00E0E14)).padding(vertical = 14.dp)) {
-                    JavyPanel(javy, blobTop = true, modifier = Modifier.fillMaxWidth(), blobSize = 120.dp, onDark = true, fill = false)
+            Box(Modifier.width(420.dp).background(Color(0xFF5A6B7A)).padding(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+                    JavyPanel(javy, blobTop = true, modifier = Modifier.fillMaxWidth(), blobSize = 120.dp, onDark = true, fill = false, floating = true, showInput = true)
                 }
             }
         }
@@ -496,7 +496,7 @@ private fun Overlay(javy: Javy) {
         val density = LocalDensity.current.density
         Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
             .onSizeChanged { sz -> val h = kotlin.math.ceil(sz.height / density).toInt().coerceAtLeast(40); if (window.height != h) window.setSize(widthDp, h) }
-            .hoverable(hover).padding(8.dp)) {
+            .hoverable(hover).padding(14.dp)) {   // room for the cards' shadows
             Column(Modifier.fillMaxWidth()
                 .graphicsLayer {
                     alpha = shown
@@ -504,11 +504,11 @@ private fun Overlay(javy: Javy) {
                     val sc = 0.94f + 0.06f * shown; scaleX = sc; scaleY = sc
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
                 }
-                .clip(RoundedCornerShape(28.dp)).background(Color(0xF00E0E14))
+                // No background (owner: fully transparent; the answer and the type box are their own white cards).
                 // Grows and shrinks smoothly when what it shows changes (owner: too many layout shifts); the window follows.
                 .animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f))
                 .padding(vertical = 14.dp)) {
-                JavyPanel(javy, blobTop = true, modifier = Modifier.fillMaxWidth(), blobSize = 120.dp, onDark = true, onlyRecent = true, fill = false,
+                JavyPanel(javy, blobTop = true, modifier = Modifier.fillMaxWidth(), blobSize = 120.dp, onDark = true, onlyRecent = true, fill = false, floating = true,
                     onBlankTap = {
                         // Like closing the phone's overlay yourself: what's still running is stopped.
                         if (working || phase == Phase.THINKING) javy.cancel()

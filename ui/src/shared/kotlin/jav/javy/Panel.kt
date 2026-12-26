@@ -1,5 +1,7 @@
 package jav.javy
 
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
@@ -109,8 +111,14 @@ fun JavyPanel(
     fill: Boolean = true,
     /** A tap on the empty space left or right of the blob (PC overlay: closes it). */
     onBlankTap: (() -> Unit)? = null,
+    /**
+     * No background behind it (the PC popup, owner): words and hints get a soft shadow so they read on any desktop,
+     * the answer and the type box are separate white cards with shadows and smaller corners.
+     */
+    floating: Boolean = false,
 ) {
     val settings by javy.settings.collectAsState()
+    val legible = if (floating) TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.85f), blurRadius = 10f)) else TextStyle()
     val level by javy.level.collectAsState()
     val phase by javy.phase.collectAsState()
     val turns by javy.turns.collectAsState()
@@ -152,9 +160,11 @@ fun JavyPanel(
     }
     val heard = @Composable {
         AnimatedVisibility(said != null, enter = fadeIn(), exit = fadeOut()) {
+          run {
             Text(said.orEmpty(), color = textColor.copy(alpha = if (liveText != null) 0.75f else 0.95f), fontSize = 19.sp,
-                fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 25.sp,
+                fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 25.sp, style = legible,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).animateContentSize())
+          }
         }
     }
     val card = @Composable {
@@ -162,32 +172,44 @@ fun JavyPanel(
             exit = fadeOut() + slideOutVertically()) {
             turn?.let { t ->
                 val brain by javy.brain.collectAsState()
-                AnswerCard(t, Modifier.padding(horizontal = 16.dp)) { q -> brain?.config?.let { jav.brain.WebSearch.browserUrl(it, q) } }
+                AnswerCard(t, Modifier.padding(horizontal = 16.dp), radius = if (floating) 14.dp else 24.dp) { q -> brain?.config?.let { jav.brain.WebSearch.browserUrl(it, q) } }
             }
         }
     }
-    val hint = @Composable {
-        val text = if (armed) "Tap again to stop" else when (phase) {
+    val hintText = if (armed) "Tap again to stop" else when (phase) {
             Phase.OFF -> quietLeft(javy)?.let { "Quiet for $it · tap to talk" } ?: "Not listening · tap to talk"
             Phase.IDLE -> if (turn == null) "Say \"Jav\" or tap to talk" else null
             Phase.LISTENING -> if (said == null) "Listening…" else null
             Phase.THINKING -> null
         }
+    val hint = @Composable {
+        val text = hintText
         // Fades and folds in / out instead of popping (owner: too many layout shifts on the PC).
         var last by remember { mutableStateOf(text.orEmpty()) }
         if (text != null) last = text
         AnimatedVisibility(text != null, enter = fadeIn() + androidx.compose.animation.expandVertically(), exit = fadeOut() + androidx.compose.animation.shrinkVertically()) {
-            androidx.compose.animation.AnimatedContent(last, transitionSpec = { fadeIn() togetherWith fadeOut() }) { t ->
-                Text(t, color = textColor.copy(alpha = 0.55f), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            run {
+                androidx.compose.animation.AnimatedContent(last, transitionSpec = { fadeIn() togetherWith fadeOut() }) { t ->
+                    Text(t, color = textColor.copy(alpha = if (floating) 0.9f else 0.55f), fontSize = 14.sp, textAlign = TextAlign.Center, style = legible, modifier = Modifier.fillMaxWidth())
+                }
             }
         }
     }
 
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (blobTop) {
-            blob(); hint(); heard(); card()
+            blob()
+            if (floating) GlowBehind(said != null || hintText != null, settings.themeColor.asColor()) { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { hint(); heard() } }
+            else { hint(); heard() }
+            card()
             if (fill) Spacer(Modifier.weight(1f, fill = true))
-            if (showInput ?: settings.typeBoxOn(javy.platform.kind)) InputBar(javy, onDark)
+            if (showInput ?: settings.typeBoxOn(javy.platform.kind)) {
+                // The PC popup (owner): the type box only once the answer is done (not while listening or working).
+                val ready = !floating || (phase != Phase.LISTENING && phase != Phase.THINKING && (turn == null || turn.finished))
+                AnimatedVisibility(ready, enter = fadeIn() + androidx.compose.animation.expandVertically(), exit = fadeOut() + androidx.compose.animation.shrinkVertically()) {
+                    InputBar(javy, onDark, floating = floating)
+                }
+            }
         } else {
             if (fill) Spacer(Modifier.weight(1f, fill = true))
             card(); heard(); hint(); blob()
@@ -196,11 +218,55 @@ fun JavyPanel(
     }
 }
 
+/**
+ * Words over the desktop (the PC popup, owner: "under a glowy moving gradient"): a soft glow in the theme colour and two
+ * neighbouring hues, drifting slowly, fading out at its edges, so the white words read on any background.
+ */
+@Composable
+private fun GlowBehind(visible: Boolean, color: Color, content: @Composable () -> Unit) {
+    val t by androidx.compose.animation.core.rememberInfiniteTransition().animateFloat(0f, (2 * Math.PI).toFloat(),
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9_000, easing = androidx.compose.animation.core.LinearEasing)))
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f, androidx.compose.animation.core.tween(350))
+    val (h0, s0) = hueSat(color)
+    fun hue(shift: Float) = Color.hsv(((h0 + shift) % 360f + 360f) % 360f, (s0 * 0.9f + 0.1f).coerceIn(0f, 1f), 0.6f)
+    val a = hue(0f); val b = hue(45f); val c = hue(-45f)
+    Box(Modifier.fillMaxWidth().drawBehind {
+        if (shown <= 0.01f) return@drawBehind
+        val w = size.width; val h = size.height
+        // Soft ovals that fade out on their own (no edges), wider than tall, drifting slowly.
+        fun spot(col: Color, x: Float, y: Float, alpha: Float, width: Float) {
+            val r = h * 0.75f + 18f
+            val center = androidx.compose.ui.geometry.Offset(x, y)
+            scale(scaleX = (width / r).coerceAtLeast(1f), scaleY = 1f, pivot = center) {
+                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(
+                    0f to col.copy(alpha = alpha * shown), 0.5f to col.copy(alpha = alpha * shown * 0.5f), 1f to Color.Transparent,
+                    center = center, radius = r), radius = r, center = center)
+            }
+        }
+        spot(Color.Black, w / 2, h / 2, 0.5f, w * 0.55f)   // depth under the colour: bright desktops don't wash the words out
+        spot(a, w * (0.5f + 0.12f * kotlin.math.sin(t)), h * (0.5f + 0.15f * kotlin.math.cos(t * 2)), 0.8f, w * 0.4f)
+        spot(b, w * (0.32f + 0.1f * kotlin.math.cos(t + 1f)), h * (0.5f + 0.2f * kotlin.math.sin(t * 1.5f)), 0.6f, w * 0.28f)
+        spot(c, w * (0.68f + 0.1f * kotlin.math.sin(t + 2f)), h * (0.5f + 0.2f * kotlin.math.cos(t)), 0.6f, w * 0.28f)
+    }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) { content() }
+}
+
+/** Hue (0..360) and saturation (0..1) of [c]. */
+private fun hueSat(c: Color): Pair<Float, Float> {
+    val mx = maxOf(c.red, c.green, c.blue); val mn = minOf(c.red, c.green, c.blue); val d = mx - mn
+    if (d == 0f) return 0f to 0f
+    val h = when (mx) {
+        c.red -> 60f * (((c.green - c.blue) / d) % 6f)
+        c.green -> 60f * ((c.blue - c.red) / d + 2f)
+        else -> 60f * ((c.red - c.green) / d + 4f)
+    }
+    return ((h + 360f) % 360f) to (d / mx)
+}
+
 /** The white popup: progress lines and what Jav did (icons), then the answer, typed out as it arrives. */
 @Composable
-fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, searchUrl: (String) -> String? = { null }) {
-    Surface(modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(18.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = 0.3f)),
-        shape = RoundedCornerShape(24.dp), color = Color.White) {
+fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, searchUrl: (String) -> String? = { null }) {
+    Surface(modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(if (radius < 20.dp) 8.dp else 18.dp, RoundedCornerShape(radius), ambientColor = Color.Black.copy(alpha = 0.3f)),
+        shape = RoundedCornerShape(radius), color = Color.White) {
         Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(18.dp).animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val steps = turn.steps
@@ -335,12 +401,14 @@ fun labelFor(a: PlannedAction): String {
 
 /** The small text box with a send arrow, for when you'd rather type. */
 @Composable
-fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier) {
+fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier, floating: Boolean = false) {
     var text by rememberSaveable { mutableStateOf("") }
-    val bg = if (onDark) Color.White.copy(alpha = 0.1f) else Color(0xFFF0F0F5)
-    val fg = if (onDark) Color.White else Ink
+    val bg = if (floating) Color.White else if (onDark) Color.White.copy(alpha = 0.1f) else Color(0xFFF0F0F5)
+    val fg = if (onDark && !floating) Color.White else Ink
+    val shape = RoundedCornerShape(if (floating) 14.dp else 26.dp)
     fun send() { if (text.isNotBlank()) { javy.send(text); text = "" } }
-    Row(modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = 16.dp).clip(RoundedCornerShape(26.dp)).background(bg)
+    Row(modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = 16.dp)
+        .then(if (floating) Modifier.shadow(8.dp, shape, ambientColor = Color.Black.copy(alpha = 0.3f)) else Modifier).clip(shape).background(bg)
         .padding(start = 18.dp, end = 6.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (text.isEmpty()) Text("Type…", color = fg.copy(alpha = 0.45f), fontSize = 16.sp)
