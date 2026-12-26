@@ -118,7 +118,7 @@ private const val USAGE = """
 Javy: Jav's voice activation, speech recognition, brain and device control in one app.
 
   --jav <dir>          the folder with the module repos (models are read from there; default: ..)
-  --config-dir <dir>   Javy's settings (default: ~/.config/javy; device identities stay in ~/.config/jav-dcm, jav-brain)
+  --config-dir <dir>   Javy's settings (default: ~/.config/javy; device control in its dcm/ folder; the brain's link identity in ~/.config/jav-brain)
   --mic <name>         capture device (substring)
   --settings           open the settings window (otherwise: only the tray icon and the overlay)
   --wake               start listening (as if the wake word was heard)
@@ -226,13 +226,25 @@ fun main(args: Array<String>) {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     scope.launch { brainFlow.flatMapLatest { it?.logEvents ?: flowOf() }.collect { log("brain", it.level.name, it.message) } }
 
-    // ---- device control (same identity as the standalone one: ~/.config/jav-dcm)
+    // ---- device control: Javy's own config in ~/.config/javy/dcm (owner: the standalone Jav-DCM app keeps its dcm.conf in
+    // ~/.config/jav-dcm for devices without Javy; the two never share settings). First start: the standalone one's identity
+    // (uuid, key, TLS certificate) is copied, so the proxy still knows this PC. It dials the brain's proxy.
     val dcm: DcmEngine? = if ("no-dcm" in opts) null else {
-        val dir = File(xdg, "jav-dcm").apply { mkdirs() }
+        val dir = File(conf, "dcm").apply { mkdirs() }
         val confFile = File(dir, "dcm.conf")
+        val standalone = File(xdg, "jav-dcm")
+        if (!confFile.isFile) listOf("dcm.conf", "dcm-tls.p12").forEach { n ->
+            File(standalone, n).takeIf { it.isFile }?.copyTo(File(dir, n))?.also { log("dcm", "INFO", "identity copied from $standalone: $n") }
+        }
         val caps = desktopCapabilities()
-        val (cfg, created) = DcmConfigFile.load(confFile, host)
-        if (created) DcmConfigFile.save(confFile, cfg, caps)
+        val (loaded, created) = DcmConfigFile.load(confFile, host)
+        var cfg = loaded
+        var changed = created
+        runCatching { java.net.URI(brainCfg.capUrl.trim()) }.getOrNull()?.takeIf { brainCfg.capUrl.isNotBlank() && !it.host.isNullOrBlank() }?.let { u ->
+            val port = jav.brain.proxyPortOf(u)
+            if (cfg.proxyHost != u.host || cfg.proxyPort != port) { cfg = cfg.copy(proxyHost = u.host, proxyPort = port); changed = true }
+        }
+        if (changed) DcmConfigFile.save(confFile, cfg, caps)
         val identity = TlsIdentity.loadOrCreate(File(dir, "dcm-tls.p12"), "jav-dcm ${cfg.uuid}")
         val audit = File(dir, "dcm-actions.log")
         DcmEngine(cfg, identity, if (isWindows) "windows" else "linux", caps,

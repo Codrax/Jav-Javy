@@ -11,8 +11,11 @@ one app (owner's call, option A: bundle, not install-and-configure). Android and
   a fix in a module shows up in both (owner: "keep both updated").
 - Inside Javy the modules still talk over their localhost sockets (VA → ws 7710 → VPU → ws 7740 → brain), exactly
   as the separate apps. So Javy and the standalone apps can't run at the same time on one device (ports, mic).
-- Device identities are the modules' own: phone = app storage (copied from the standalone apps on first install),
-  PC = `~/.config/jav-dcm` and `~/.config/jav-brain`. cap.conf needs no new entries.
+- Device identities: phone = app storage (copied from the standalone apps on first install); PC = the brain's link in
+  `~/.config/jav-brain`, device control in Javy's own `~/.config/javy/dcm/` (owner: the standalone Jav-DCM keeps
+  `~/.config/jav-dcm/dcm.conf` for devices without Javy, never shared). First start copies the standalone's uuid/key/TLS
+  identity there (cap.conf needs no new entry); Javy's device control always dials the brain's proxy (a stale
+  `proxy_host` typo once kept it off the proxy while it looked like it worked: actions ran in-process).
 
 ## Layout
 ```
