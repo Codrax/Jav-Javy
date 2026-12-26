@@ -193,6 +193,7 @@ fun main(args: Array<String>) {
     val pc4b = "llm/Qwen3.5-4B-Q4_K_M.gguf"
     if (!brainFile.isFile && File(brainModels, pc4b).isFile && !File(brainModels, brainCfg.model.path).isFile) brainCfg = brainCfg.copy(model = brainCfg.model.copy(path = pc4b))
     val linkDir = File(xdg, "jav-brain")
+    val localDcm = java.util.concurrent.atomic.AtomicReference<DcmEngine?>()   // offline: this PC as a device (set below)
     fun startBrain(c: BrainConfig): BrainRuntime {
         val startup = mutableListOf<String>()
         val llm = if (c.model.kind == "openai") OpenAiLlm(c.model, System::currentTimeMillis)
@@ -203,7 +204,7 @@ fun main(args: Array<String>) {
                 c.unloadAfterMin * 60_000L, System::currentTimeMillis).also { kotlinx.coroutines.runBlocking { it.load() } }
         }
         // An unknown / changed proxy certificate: refused, and the owner asked (the warning window below).
-        return BrainRuntime.start(c, llm, conf, linkDir, startup, askTrust = jav.javy.ProxyTrust::ask)
+        return BrainRuntime.start(c, llm, conf, linkDir, startup, askTrust = jav.javy.ProxyTrust::ask, localDevice = { localDcm.get() })
     }
     var run = startBrain(brainCfg)
     val brainFlow = MutableStateFlow<Supervisor?>(run.brain)
@@ -228,6 +229,7 @@ fun main(args: Array<String>) {
             scope.launch { e.logEvents.collect { log("dcm", it.level.name, it.message) } }
         }
     }
+    localDcm.set(dcm)
 
     // ---- Javy
     val settingsFile = File(conf, "javy.json")
