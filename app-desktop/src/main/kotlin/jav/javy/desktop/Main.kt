@@ -530,6 +530,7 @@ private fun Overlay(javy: Javy) {
     // Where the typing window sits (screen, AWT units), while it's open: the popup can't take the keyboard itself.
     var typeAt by remember { mutableStateOf<java.awt.Rectangle?>(null) }
     var overlayRef by remember { mutableStateOf<java.awt.Window?>(null) }
+    var contentH by remember { mutableStateOf(0) }
     // The Type shortcut / --type (owner): shows the popup and opens the typing box just under it.
     val typeReq by typeRequests.collectAsState()
     LaunchedEffect(typeReq) {
@@ -542,7 +543,9 @@ private fun Overlay(javy: Javy) {
         typeAt = if (w != null && w.isShowing) java.awt.Rectangle(w.x + 24, w.y + w.height - 4, 392, 56)
             else java.awt.Rectangle(b.x + b.width - 440 - 16 + 24, b.y + 16 + 24, 392, 56)
     }
-    val visible = (now - lastActive < 9_000 || focused || hovered || typeAt != null) && !hidden && !dismissed
+    // Unsent text in the type box keeps it up (owner); Esc / a blank tap still close it.
+    val draft by javy.draft.collectAsState()
+    val visible = (now - lastActive < 9_000 || focused || hovered || typeAt != null || draft.isNotBlank()) && !hidden && !dismissed
     // Slides and fades in / out (owner: it just appeared); the window stays up until the exit animation is done.
     val shown by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f,
         if (visible) androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing) else androidx.compose.animation.core.tween(180))
@@ -580,8 +583,14 @@ private fun Overlay(javy: Javy) {
         overlayWindow = window
         overlayRef = window
         val density = LocalDensity.current.density
+        // While the typing window is open the popup ends above it: even undrawn, its box took the clicks (owner: the
+        // send button did nothing).
+        LaunchedEffect(contentH, typeAt) {
+            val h = typeAt?.let { minOf(contentH, (it.y - window.y).coerceAtLeast(40)) } ?: contentH
+            if (h > 0 && window.height != h) window.setSize(widthDp, h)
+        }
         Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
-            .onSizeChanged { sz -> val h = kotlin.math.ceil(sz.height / density).toInt().coerceAtLeast(40); if (window.height != h) window.setSize(widthDp, h) }
+            .onSizeChanged { sz -> contentH = kotlin.math.ceil(sz.height / density).toInt().coerceAtLeast(40) }
             .hoverable(hover).padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 14.dp)) {   // room for the shadows
             Column(Modifier.fillMaxWidth()
                 .graphicsLayer {
