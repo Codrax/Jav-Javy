@@ -121,7 +121,20 @@ internal fun WorkflowsScreen(javy: Javy, onBack: (() -> Unit)?, onRun: () -> Uni
     LaunchedEffect(b) { while (true) { runCatching { b.refreshDevices(force = true) }; checked = true; kotlinx.coroutines.delay(10_000) } }
     val server = devices.firstOrNull { "workflows" in it.capabilities && it.connected }
     if (server == null) {
-        Section("Workflows") { Text(tr(if (checked) "Workflows server offline." else "Checking…"), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp) }
+        val settings by javy.settings.collectAsState()
+        Section("Workflows") {
+            if (!checked) Loading(tr("Checking…"))
+            else {
+                Text(tr("Workflows server offline."), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
+                // What was there last time (owner: the tab stays while something is cached), not editable until it's back.
+                settings.workflowCache.forEach { w ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp)) {
+                        Text(w.name, color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp)
+                        Text(if (w.steps == 1) tr("1 step") else tr("{0} steps", w.steps), color = Color.White.copy(alpha = 0.4f), fontSize = 13.sp)
+                    }
+                }
+            }
+        }
         return@Screen
     }
     var editing by remember { mutableStateOf<String?>(null) }   // null = the list, "" = a new one
@@ -134,7 +147,9 @@ internal fun WorkflowsScreen(javy: Javy, onBack: (() -> Unit)?, onRun: () -> Uni
 @Composable
 private fun WorkflowList(javy: Javy, b: Supervisor, server: String, onRun: () -> Unit, open: (String) -> Unit) {
     val scope = rememberCoroutineScope()
-    var list by remember { mutableStateOf<List<Pair<String, Int>>?>(null) }
+    // The cached list at once, a spinner until the server answers (owner: "they just appear after a bit").
+    var list by remember { mutableStateOf<List<Pair<String, Int>>?>(javy.settings.value.workflowCache.map { it.name to it.steps }.ifEmpty { null }) }
+    var loading by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableStateOf(0) }
     var renaming by remember { mutableStateOf<String?>(null) }
@@ -144,7 +159,11 @@ private fun WorkflowList(javy: Javy, b: Supervisor, server: String, onRun: () ->
         list = if (r?.ok == true) (r.data?.get("workflows") as? JsonArray)?.mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null
             ((o["name"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null) to ((o["steps"] as? JsonPrimitive)?.intOrNull ?: 0)
-        }.orEmpty() else { status = tr("Couldn't read: {0}", r?.error ?: tr("no answer")); emptyList() }
+        }.orEmpty() else { status = tr("Couldn't read: {0}", r?.error ?: tr("no answer")); list ?: emptyList() }
+        loading = false
+        if (r?.ok == true) list?.map { CachedWorkflow(it.first, it.second) }?.let { fresh ->
+            if (fresh != javy.settings.value.workflowCache) javy.updateSettings { it.copy(workflowCache = fresh) }
+        }
     }
     fun call(action: String, args: JsonObject, done: (JsonObject?) -> String) = scope.launch {
         val r = b.control(server, action, args)
@@ -160,8 +179,9 @@ private fun WorkflowList(javy: Javy, b: Supervisor, server: String, onRun: () ->
     Section("Workflows") {
         Text(tr("Say \"Jav, run workflow …\", or ask Jav to make, change, rename or delete one."), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
         when {
-            list == null -> Text(tr("Loading…"), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
+            list == null -> Loading(tr("Loading…"))
             list!!.isEmpty() -> Text(tr("No workflows yet."), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
+            loading -> Loading(tr("Updating…"))
         }
         list.orEmpty().forEach { (name, steps) ->
             var menu by remember(name) { mutableStateOf(false) }
@@ -374,5 +394,15 @@ private fun ActionStep(step: EditStep, actions: List<String>, devices: List<Devi
         val choices = ActionHints.enums[step.action.trim()]?.takeIf { it.first == k }?.second
         OutlinedTextField(v, { nv -> onChange(step.copy(args = step.args.filter { it.first != k } + (k to nv))) }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(k) }, placeholder = choices?.let { { Text(it.joinToString(" · ")) } })
+    }
+}
+
+
+/** A small spinner with a word (owner: the Workflows page needed a loader). */
+@Composable
+internal fun Loading(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Color.White.copy(alpha = 0.8f), strokeWidth = 2.dp)
+        Text(text, color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
     }
 }

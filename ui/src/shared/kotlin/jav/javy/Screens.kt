@@ -115,6 +115,9 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
     var workflowsBack by remember { mutableStateOf(Page.HOME) }   // Workflows opens from Home or Settings
     fun go(p: Page) { if (p == Page.WORKFLOWS && current != Page.WORKFLOWS) workflowsBack = current; current = p; onPage(p) }
     val settings by javy.settings.collectAsState()
+    val showWorkflows by javy.workflowsShown.collectAsState()
+    val tabList = TABS.filter { it.first != Page.WORKFLOWS || showWorkflows }
+    val toWorkflows: (() -> Unit)? = if (showWorkflows) ({ go(Page.WORKFLOWS) }) else null
     JavyTheme { androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize().background(Bg)) {
         // Landscape and tablets (owner): the tabs become a rail on the left, the page beside it.
         val rail = tabs && (maxWidth > maxHeight || maxWidth >= 840.dp)
@@ -126,11 +129,11 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
                 tabs -> Modifier.consumeWindowInsets(WindowInsets.navigationBars)
                 else -> Modifier
             })) {
-                if (current == Page.HOME && !settingsOnly) Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) }, { go(Page.WORKFLOWS) }, icons = !tabs)
+                if (current == Page.HOME && !settingsOnly) Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) }, toWorkflows, icons = !tabs)
                 else Box(Modifier.fillMaxSize().safeDrawingPadding()) { when (current) {
-                    Page.HOME -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }, { go(Page.WORKFLOWS) }) { go(Page.LOGS) }
+                    Page.HOME -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }, toWorkflows) { go(Page.LOGS) }
                     Page.SETTINGS -> when {
-                        settingsOnly -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }, { go(Page.WORKFLOWS) }) { go(Page.LOGS) }
+                        settingsOnly -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }, toWorkflows) { go(Page.LOGS) }
                         tabs -> SettingsScreen(javy, null, { go(Page.MODELS) }) { go(Page.LOGS) }
                         else -> SettingsScreen(javy, { go(Page.HOME) }, { go(Page.MODELS) }) { go(Page.LOGS) }
                     }
@@ -143,10 +146,10 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
             }
         }
         val tab = if (current == Page.MODELS || current == Page.LOGS) Page.SETTINGS else current
-        if (rail) Row(Modifier.fillMaxSize()) { JavyRail(tab) { go(it) }; Pages(Modifier.weight(1f).fillMaxHeight()) }
+        if (rail) Row(Modifier.fillMaxSize()) { JavyRail(tabList, tab) { go(it) }; Pages(Modifier.weight(1f).fillMaxHeight()) }
         else Column(Modifier.fillMaxSize()) {
             Pages(Modifier.weight(1f).fillMaxWidth())
-            if (tabs) JavyTabs(tab) { go(it) }
+            if (tabs) JavyTabs(tabList, tab) { go(it) }
         }
         if (showCertDialog) ProxyCertDialog(javy)
         if (showCertDialog) ActionConfirmDialog()
@@ -158,10 +161,10 @@ private val TABS = listOf(Triple(Page.HOME, "Home", Icons.Filled.Home), Triple(P
 
 /** The tabs as a rail at the left (landscape, tablets; owner). */
 @Composable
-private fun JavyRail(current: Page, go: (Page) -> Unit) {
+private fun JavyRail(tabs: List<Triple<Page, String, androidx.compose.ui.graphics.vector.ImageVector>>, current: Page, go: (Page) -> Unit) {
     androidx.compose.material3.NavigationRail(containerColor = CardBg) {
         Spacer(Modifier.weight(1f))
-        TABS.forEach { (p, label, icon) ->
+        tabs.forEach { (p, label, icon) ->
             androidx.compose.material3.NavigationRailItem(current == p, { go(p) }, { Icon(icon, null) }, label = { Text(tr(label)) },
                 colors = androidx.compose.material3.NavigationRailItemDefaults.colors(selectedIconColor = Color.Black, selectedTextColor = Color.White,
                     indicatorColor = Color.White, unselectedIconColor = Color.White.copy(alpha = 0.6f), unselectedTextColor = Color.White.copy(alpha = 0.6f)),
@@ -173,9 +176,9 @@ private fun JavyRail(current: Page, go: (Page) -> Unit) {
 
 /** The phone's tabs (owner): Home, Workflows, Customize, Settings. */
 @Composable
-private fun JavyTabs(current: Page, go: (Page) -> Unit) {
+private fun JavyTabs(tabs: List<Triple<Page, String, androidx.compose.ui.graphics.vector.ImageVector>>, current: Page, go: (Page) -> Unit) {
     NavigationBar(containerColor = CardBg) {
-        TABS.forEach { (p, label, icon) ->
+        tabs.forEach { (p, label, icon) ->
             NavigationBarItem(current == p, { go(p) }, { Icon(icon, null) }, label = { Text(tr(label)) },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.Black, selectedTextColor = Color.White,
                     indicatorColor = Color.White, unselectedIconColor = Color.White.copy(alpha = 0.6f), unselectedTextColor = Color.White.copy(alpha = 0.6f)))
@@ -275,7 +278,7 @@ fun ProxyCertWarning(javy: Javy, p: CertPrompt, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomize: () -> Unit, onWorkflows: () -> Unit, icons: Boolean = true) {
+private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomize: () -> Unit, onWorkflows: (() -> Unit)?, icons: Boolean = true) {
     val settings by javy.settings.collectAsState()
     val accent = settings.themeColor.asColor()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
@@ -288,7 +291,7 @@ private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomi
                 ListeningPill(javy)
                 if (icons) {   // the phone has tabs instead (owner)
                     IconButton(onCustomize) { Icon(Icons.Filled.Face, tr("Customize"), tint = Color.White.copy(alpha = 0.8f)) }
-                    IconButton(onWorkflows) { Icon(Icons.AutoMirrored.Filled.List, tr("Workflows"), tint = Color.White.copy(alpha = 0.8f)) }
+                    if (onWorkflows != null) IconButton(onWorkflows) { Icon(Icons.AutoMirrored.Filled.List, tr("Workflows"), tint = Color.White.copy(alpha = 0.8f)) }
                     IconButton(onSettings) { Icon(Icons.Filled.Settings, tr("Settings"), tint = Color.White.copy(alpha = 0.8f)) }
                 } else Spacer(Modifier.width(12.dp))
             }
@@ -969,7 +972,14 @@ private fun KnowledgeEditor(b: jav.brain.Supervisor) {
     var facts by remember { mutableStateOf<String?>(null) }
     var loaded by remember { mutableStateOf<Pair<String, String>?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(server?.uuid) {
+    // No proxy (owner): memory and personality live on this device, edited here the same way.
+    val local = b.localKnowledge
+    LaunchedEffect(server?.uuid, local) {
+        if (local != null) {
+            val k = runCatching { local.snapshot() }.getOrNull()
+            if (k != null) { val f = k.facts.joinToString("\n"); personality = k.personality; facts = f; loaded = k.personality to f }
+            return@LaunchedEffect
+        }
         if (server == null) return@LaunchedEffect
         val r = b.control(server.uuid, "knowledge.get", JsonObject(emptyMap()))
         val d = r?.data
@@ -981,6 +991,10 @@ private fun KnowledgeEditor(b: jav.brain.Supervisor) {
     }
     Section("Personality") {
         when {
+            local != null && personality != null -> {
+                Text(tr("Kept on this device (no proxy set)."), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+                OutlinedTextField(personality!!, { personality = it }, Modifier.fillMaxWidth().height(160.dp))
+            }
             server == null -> Text(tr("Knowledge server offline."),
                 color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
             personality == null -> Text(status ?: "Loading…", color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
@@ -989,17 +1003,20 @@ private fun KnowledgeEditor(b: jav.brain.Supervisor) {
             }
         }
     }
-    if (server != null && facts != null) Section("Facts") {
+    if ((server != null || local != null) && facts != null) Section("Facts") {
         Text(tr("One per line"), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
         OutlinedTextField(facts!!, { facts = it }, Modifier.fillMaxWidth().height(440.dp))   // owner: twice as tall
         Row(verticalAlignment = Alignment.CenterVertically) {
             SaveButton(loaded != (personality to facts)) {
-                scope.launch {
+                if (local != null) {
+                    status = runCatching { local.set(personality, facts!!.lines().map { it.trim() }.filter { it.isNotEmpty() }); loaded = personality!! to facts!!; tr("Saved") }
+                        .getOrElse { tr("Not saved: {0}", it.message ?: "") }
+                } else scope.launch {
                     val args = buildJsonObject {
                         put("personality", JsonPrimitive(personality!!))
                         put("facts", JsonArray(facts!!.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { JsonPrimitive(it) }))
                     }
-                    val r = b.control(server.uuid, "knowledge.set", args)
+                    val r = b.control(server!!.uuid, "knowledge.set", args)
                     status = if (r?.ok == true) { loaded = personality!! to facts!!; tr("Saved") } else tr("Not saved: {0}", r?.error ?: tr("no answer"))
                 }
             }

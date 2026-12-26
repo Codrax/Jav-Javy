@@ -342,6 +342,8 @@ internal val German: Map<String, String> = mapOf(
     "Done" to "Fertig",
     "Cancelled" to "Abgebrochen",
     "Failed" to "Fehlgeschlagen",
+    "Updating…" to "Wird aktualisiert…",
+    "Kept on this device (no proxy set)." to "Auf diesem Gerät gespeichert (kein Proxy).",
 )
 
 internal val Spanish: Map<String, String> = mapOf(
@@ -684,6 +686,8 @@ internal val Spanish: Map<String, String> = mapOf(
     "Done" to "Listo",
     "Cancelled" to "Cancelado",
     "Failed" to "Falló",
+    "Updating…" to "Actualizando…",
+    "Kept on this device (no proxy set)." to "Guardado en este dispositivo (sin proxy).",
 )
 
 internal val French: Map<String, String> = mapOf(
@@ -1026,6 +1030,8 @@ internal val French: Map<String, String> = mapOf(
     "Done" to "Terminé",
     "Cancelled" to "Annulé",
     "Failed" to "Échec",
+    "Updating…" to "Mise à jour…",
+    "Kept on this device (no proxy set)." to "Conservé sur cet appareil (pas de proxy).",
 )
 
 internal val Italian: Map<String, String> = mapOf(
@@ -1368,6 +1374,8 @@ internal val Italian: Map<String, String> = mapOf(
     "Done" to "Fatto",
     "Cancelled" to "Annullato",
     "Failed" to "Non riuscito",
+    "Updating…" to "Aggiornamento…",
+    "Kept on this device (no proxy set)." to "Conservato su questo dispositivo (nessun proxy).",
 )
 
 internal val Portuguese: Map<String, String> = mapOf(
@@ -1710,4 +1718,6 @@ internal val Portuguese: Map<String, String> = mapOf(
     "Done" to "Concluído",
     "Cancelled" to "Cancelado",
     "Failed" to "Falhou",
+    "Updating…" to "A atualizar…",
+    "Kept on this device (no proxy set)." to "Guardado neste dispositivo (sem proxy).",
 )

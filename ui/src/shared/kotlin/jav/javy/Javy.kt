@@ -105,6 +105,12 @@ class Javy(
     /** Downloads and other background jobs Jav started (their progress bars). */
     val jobs: StateFlow<List<jav.brain.BackgroundJob>> = brain.flatMapLatest { it?.jobs ?: flowOf(emptyList()) }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
+    /** A workflows server is linked to the proxy right now. */
+    val workflowsOnline: StateFlow<Boolean> = brain.flatMapLatest { it?.devices ?: flowOf(emptyList()) }
+        .map { l -> l.any { "workflows" in it.capabilities && it.connected } }.stateIn(scope, SharingStarted.Eagerly, false)
+    /** The Workflows tab / row shows (owner: hidden when the server isn't there AND nothing is cached). */
+    val workflowsShown: StateFlow<Boolean> = combine(workflowsOnline, settings) { on, s -> on || s.workflowCache.isNotEmpty() }
+        .stateIn(scope, SharingStarted.Eagerly, initial.workflowCache.isNotEmpty())
     private val _reactivated = MutableStateFlow(0L)
     /** A background job ended and Jav spoke up on its own (owner: "Jav will re-activate"): the PC popup shows again. */
     val reactivated: StateFlow<Long> = _reactivated.asStateFlow()
@@ -153,6 +159,8 @@ class Javy(
                 seen = s.wakeCount
             }
         }
+        // The device list is only refreshed while the brain works: look now and then (the Workflows tab follows the server).
+        scope.launch { while (true) { runCatching { brain.value?.refreshDevices(force = false) }; kotlinx.coroutines.delay(30_000) } }
         // A background job's own turn (a download finished): Jav comes back on screen, as on a wake (no chime, no listening).
         scope.launch {
             var seen = -1L

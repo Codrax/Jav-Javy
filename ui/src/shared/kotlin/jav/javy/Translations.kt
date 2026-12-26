@@ -336,4 +336,6 @@ internal val Romanian: Map<String, String> = mapOf(
     "Done" to "Gata",
     "Cancelled" to "Anulat",
     "Failed" to "Eșuat",
+    "Updating…" to "Se actualizează…",
+    "Kept on this device (no proxy set)." to "Păstrate pe acest dispozitiv (fără proxy).",
 )

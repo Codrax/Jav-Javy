@@ -181,3 +181,6 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Background jobs (owner): a download's progress bar in the answer card (`JobBar`, from `Javy.jobs` for `Turn.jobs`); when
   a job ends the brain makes a turn of its own and Javy comes back on screen (`Javy.reactivated`: PC popup shown, phone
   overlay through `onWake`, no chime).
+- Workflows page (owner): a spinner while it loads; the last list read is kept (`JavySettings.workflowCache`) and shown at once.
+  The Workflows tab / row / home icon hide when no workflows server is linked AND that cache is empty (`Javy.workflowsShown`).
+- No proxy (owner): Customize edits the brain's local personality and facts (`Supervisor.localKnowledge`).

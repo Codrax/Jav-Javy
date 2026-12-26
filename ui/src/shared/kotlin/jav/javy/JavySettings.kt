@@ -26,7 +26,12 @@ data class JavySettings(
     /** PC global shortcuts (owner: none by default), KDE's way ("Meta+Shift+J"): open Jav to talk / to type. */
     val shortcutTalk: String = "",
     val shortcutType: String = "",
+    /** The workflows list as last read from the server (owner: shown at once, and the tab stays while the server is away). */
+    val workflowCache: List<CachedWorkflow> = emptyList(),
 )
+
+@Serializable
+data class CachedWorkflow(val name: String, val steps: Int)
 
 fun JavySettings.typeBoxOn(platformKind: String) = typeBox ?: (platformKind != "android")
 
