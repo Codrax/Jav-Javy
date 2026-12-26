@@ -104,8 +104,11 @@ class JavyService : Service() {
 
         private fun notification(ctx: Context): Notification {
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            if (nm.getNotificationChannel(CHANNEL) == null)
-                nm.createNotificationChannel(NotificationChannel(CHANNEL, "Jav", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+            // Its own category (owner): "Foreground running notification", apart from the warnings, so it can be hidden
+            // on its own. Creating it again only renames an existing one (users' choices for it stay).
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Foreground running notification", NotificationManager.IMPORTANCE_LOW).apply {
+                setShowBadge(false); description = "Shown while Jav runs in the background (Android needs it)"
+            })
             val quiet = JavyRuntime.get(ctx).quietUntil.value
             val listening = JavyRuntime.get(ctx).settings.value.listening && quiet == 0L
             val last = DcmHolder.engine(ctx).actions.value.firstOrNull()
