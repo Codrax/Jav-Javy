@@ -96,5 +96,10 @@
             </intent-filter>
             <meta-data android:name="android.speech" android:resource="@xml/recognition_service" />
         </service>
+        <!-- Search pictures opened in the image viewer (cache/pictures). -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.pictures"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/pictures" />
+        </provider>
     </application>
 </manifest>

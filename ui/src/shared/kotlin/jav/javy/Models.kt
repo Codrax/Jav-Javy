@@ -97,7 +97,7 @@ internal fun ModelsScreen(javy: Javy, store: ModelStore, onBack: () -> Unit) = S
     Section("Recommended") { list(built.take(1)) }
     if (built.size > 1) Section("Alternatives") { list(built.drop(1)) }
     val vision = remember(storeTick, downloads.keys) { store.visionRows() }
-    if (vision.isNotEmpty()) Section("Seeing images") { list(vision) }
+    if (vision.isNotEmpty()) Section("Image model") { list(vision) }
     val custom = rows.filter { it.entry.custom }
     Section("Custom") {
         list(custom)

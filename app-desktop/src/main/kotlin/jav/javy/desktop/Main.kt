@@ -282,6 +282,7 @@ fun main(args: Array<String>) {
     }
 
     hideForScreenshots()
+    pictures()
 
     // Later starts of Javy hand their options to this one.
     SingleInstance.ready { a ->
@@ -376,6 +377,18 @@ private fun About(javy: Javy) {
  */
 /** True while a screenshot is taken: the overlay steps aside (owner: screenshots leave Jav out). */
 private val hiddenForShot = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+/** Search pictures: decoded by Skia, opened with the desktop's image viewer (xdg-open; Desktop.open elsewhere). */
+private fun pictures() {
+    jav.javy.Pictures.decode = { b -> runCatching { org.jetbrains.skia.Image.makeFromEncoded(b).toComposeImageBitmap() }.getOrNull() }
+    jav.javy.Pictures.clean()
+    jav.javy.Pictures.open = { f ->
+        Thread {
+            runCatching { ProcessBuilder("xdg-open", f.absolutePath).redirectErrorStream(true).start() }
+                .onFailure { runCatching { java.awt.Desktop.getDesktop().open(f) } }
+        }.start()
+    }
+}
 
 private fun hideForScreenshots() {
     jav.dcm.OwnWindows.hide = {

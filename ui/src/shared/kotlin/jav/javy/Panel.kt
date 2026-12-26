@@ -203,6 +203,14 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, searchUrl: (String) ->
                 turn.finished -> {
                     val answer = turn.answer.ifBlank { if (turn.status == "error") "Sorry, something went wrong${turn.error?.let { ": $it" } ?: "."}" else "" }
                     if (answer.isNotBlank()) TypedText(turn.id, answer)
+                    // Pictures the searches found, under the answer (owner).
+                    val pics = remember(turn.id, turn.steps.size) {
+                        (turn.steps.flatMap { it.outcomes } + turn.outcomes).filter { it.action == "web.search" }
+                            .flatMap { o -> (o.data?.get("images") as? kotlinx.serialization.json.JsonArray).orEmpty() }
+                            .mapNotNull { runCatching { jav.brain.BrainJson.decodeFromJsonElement(jav.brain.WebSearch.ImageHit.serializer(), it) }.getOrNull() }
+                            .distinctBy { it.thumb }
+                    }
+                    if (pics.isNotEmpty()) PictureRow(pics)
                 }
                 else -> ThinkingDots()
             }

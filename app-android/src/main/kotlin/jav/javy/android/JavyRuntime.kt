@@ -1,5 +1,6 @@
 package jav.javy.android
 
+import androidx.compose.ui.graphics.asImageBitmap
 import android.app.Activity
 import android.content.Intent
 import android.content.ComponentName
@@ -60,6 +61,17 @@ object JavyRuntime {
     fun get(context: Context): Javy {
         javy?.let { return it }
         val ctx = context.applicationContext
+        // Search pictures: decoded with BitmapFactory, opened from the cache folder in the image viewer (FileProvider).
+        jav.javy.Pictures.decode = { b -> android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() }
+        jav.javy.Pictures.dir = java.io.File(ctx.cacheDir, "pictures").also { it.mkdirs() }
+        jav.javy.Pictures.clean()
+        jav.javy.Pictures.open = { f ->
+            val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".pictures", f)
+            val type = "image/" + f.extension.replace("jpg", "jpeg")
+            val i = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, type)
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { (Visible.activity?.get() ?: ctx).startActivity(i) }
+        }
         val prefs = ctx.getSharedPreferences("javy", Context.MODE_PRIVATE)
         val settings = prefs.getString("settings", null)?.let { runCatching { JavyJson.decodeFromString(JavySettings.serializer(), it) }.getOrNull() } ?: JavySettings()
         return Javy(settings, AndroidPlatform(ctx), VaHolder.engine, VpuHolder.engine, BrainHolder.brain, MutableStateFlow(DcmHolder.engine(ctx)))
