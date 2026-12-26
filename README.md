@@ -49,17 +49,22 @@
 
 ## How it fits together
 
-Javy bundles Jav's modules, each in its own repository. The standalone module apps and Javy share the same code.
+Javy **bundles** the modules that run on your device: voice activation, the VPU (speech recognition), the brain and
+device control, plus Jav's voice. Each lives in its own repository; their standalone apps share the same code and are
+mostly there for testing. Only the proxy (CAP) and the knowledge server run on their own, and both are optional.
 
 ```mermaid
-flowchart LR
-    VA["Voice activation<br/>mic, wake word"] -->|audio| VPU["VPU<br/>Whisper"]
-    VPU -->|live text| Brain["Brain<br/>Qwen3.5 (llama.cpp)"]
-    Brain -->|say| Out["Output<br/>Kokoro voice"]
-    Brain -->|actions| DCM["Device control"]
-    Brain <-->|devices, other Javs| CAP[("Proxy (CAP)")]
-    CAP <--> Others["Your other devices<br/>and Javs"]
-    CAP <--> K["Knowledge server"]
+flowchart TB
+    subgraph Javy["Javy app (one install)"]
+        direction TB
+        VA["Voice activation<br/>mic, wake word"] --> VPU["VPU<br/>speech to text"]
+        VPU --> Brain["Brain<br/>language model"]
+        Brain --> Voice["Jav's voice"]
+        Brain --> DCM["Device control"]
+    end
+    Brain <--> CAP["Proxy (CAP)<br/>optional"]
+    CAP <--> Others["Your other devices and Javs"]
+    CAP <--> K["Knowledge server<br/>optional"]
 ```
 
 | Module | What it does |
@@ -71,6 +76,22 @@ flowchart LR
 | [Jav-DCM](https://github.com/Codrax/Jav-DCM) | device control: the actions, switched on per capability |
 | [Jav-CAP](https://github.com/Codrax/Jav-CAP) | the proxy linking all devices and Javs (optional) |
 | [Jav-Knowledge](https://github.com/Codrax/Jav-Knowledge) | personality and long-term facts (optional) |
+
+## Quick start
+
+1. **Install the Javy app.** There are no prebuilt downloads yet: build it from source, see [Build](#build)
+   (`./gradlew :app-android:installDebug` for the phone, `./gradlew :app-desktop:run` for the PC).
+2. **Download a model.** Settings → Brain → Models: the recommended one for your device is on top. Tap download, then tap
+   it to use it.
+3. **Configure your settings.** Settings: spoken languages, location (for the weather), interrupt, voice; Customize:
+   Jav's name, colour, wake words. On Android, also make Javy your default assistant when it asks.
+4. *(Optional)* **Install the proxy server** on a machine that's always on: download `jav-cap-…-linux-x64.tar.gz` from
+   [Jav-CAP's releases](https://github.com/Codrax/Jav-CAP/releases), unpack it and run `jav-cap/bin/jav-cap`. The
+   first start prints the password for clients. It's what links your devices and Javs together.
+5. *(Optional)* **Connect to the proxy.** Settings → Proxy: its address, then **Save & connect** and the password, once
+   (see [Connecting to a proxy](#connecting-to-a-proxy)).
+6. *(Optional)* **Install the knowledge server** ([Jav-Knowledge](https://github.com/Codrax/Jav-Knowledge)): Jav's
+   personality and the facts it remembers about you, shared by every Jav through the proxy.
 
 ## Build
 

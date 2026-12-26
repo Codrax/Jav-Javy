@@ -83,6 +83,7 @@ import jav.va.upgraded
 import jav.vpu.MissingSpeechToText
 import jav.vpu.VpuConfig
 import jav.vpu.modelFile
+import jav.javy.tr
 import jav.vpu.VpuEngine
 import jav.vpu.VpuJson
 import jav.vpu.VpuServer
@@ -335,8 +336,9 @@ fun main(args: Array<String>) {
         on -> "listening"
         else -> "not listening"
     }
-    val trayItems = listOf(TrayItem("Talk") { javy.wake() }, null, TrayItem("Settings") { platform.openSettings() }, TrayItem("About") { aboutOpen.value = true }, null,
-        TrayItem("Quit") { exitProcess(0) })
+    val trayItems = listOf(TrayItem(jav.javy.tr("Talk")) { javy.wake() }, null, TrayItem(jav.javy.tr("Settings")) { platform.openSettings() },
+        TrayItem(jav.javy.tr("Unload now")) { javy.scope.launch { log("javy", "INFO", "unload now: " + javy.unloadNow()) } }, TrayItem(jav.javy.tr("About")) { aboutOpen.value = true }, null,
+        TrayItem(jav.javy.tr("Quit")) { exitProcess(0) })
     val toggle = { javy.toggleListening() }
     // Tray clicks (owner): one click = talk (like the wake word), double click = listening on / off.
     val clicks = TrayClicks(onSingle = { javy.wake() }, onDouble = toggle)
@@ -393,11 +395,11 @@ private fun About(javy: Javy) {
         Column(Modifier.fillMaxSize().background(Color(0xFF0B0B10)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             jav.javy.Blob(0.3f, Phase.IDLE, Color(s.themeColor.toInt()), Modifier.size(90.dp))
-            Text("Javy", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            Text("Jav, your local-first voice assistant", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
-            Text("Voice activation · speech recognition · brain · device control, all on this PC. Audio never leaves it.",
+            Text(tr("Javy"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Jav, your local-first voice assistant"), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+            Text(tr("Voice activation · speech recognition · brain · device control, all on this PC. Audio never leaves it."),
                 color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, textAlign = TextAlign.Center)
-            Text("Model: " + (brain?.let { it.config.model.path.substringAfterLast('/').removeSuffix(".gguf") } ?: "starting…"),
+            Text(tr("Model: ") + (brain?.let { it.config.model.path.substringAfterLast('/').removeSuffix(".gguf") } ?: "starting…"),
                 color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, textAlign = TextAlign.Center)
         }
     }
@@ -472,7 +474,7 @@ private fun Overlay(javy: Javy) {
     val visible = (now - lastActive < 9_000 || focused || hovered) && !hidden && !dismissed
     // Slides and fades in / out (owner: it just appeared); the window stays up until the exit animation is done.
     val shown by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f,
-        if (visible) androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f) else androidx.compose.animation.core.tween(180))
+        if (visible) androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing) else androidx.compose.animation.core.tween(180))
 
     val widthDp = 440   // 392 dp of content + room for the shadow
     val margin = 16
@@ -516,7 +518,10 @@ private fun Overlay(javy: Javy) {
                 }
                 // No background (owner: fully transparent; the answer and the type box are their own white cards).
                 // Grows and shrinks smoothly when what it shows changes (owner: too many layout shifts); the window follows.
-                .animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f))
+                // Tweens only in the popup: it resizes its own window mid-frame, Compose Desktop then hands animations an
+                // earlier frame time and a spring turns that into NaN ("AnimationVector cannot contain a NaN", the popup
+                // died); a tween clamps the time.
+                .animateContentSize(androidx.compose.animation.core.tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                 .padding(vertical = 14.dp)) {
                 JavyPanel(javy, blobTop = true, modifier = Modifier.fillMaxWidth(), blobSize = 120.dp, onDark = true, onlyRecent = true, fill = false, floating = true,
                     onBlankTap = {

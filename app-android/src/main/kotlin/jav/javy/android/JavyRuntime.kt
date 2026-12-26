@@ -1,5 +1,6 @@
 package jav.javy.android
 
+import jav.javy.tr
 import androidx.compose.ui.graphics.asImageBitmap
 import android.app.Activity
 import android.content.Intent
@@ -191,11 +192,11 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
             val held = remember(tick) { AssistantRole.held(a) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Default assistant", color = Color.White, fontSize = 16.sp)
-                    Text(if (held) "Javy opens when you hold the power button or use the assist gesture." else "Not set: another assistant opens.",
+                    Text(tr("Default assistant"), color = Color.White, fontSize = 16.sp)
+                    Text(if (held) tr("Javy opens when you hold the power button or use the assist gesture.") else tr("Not set: another assistant opens."),
                         color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
                 }
-                if (!held) OutlinedButton({ AssistantRole.request(a); tick++ }) { Text("Set") }
+                if (!held) OutlinedButton({ AssistantRole.request(a); tick++ }) { Text(tr("Set")) }
             }
             // On only when it really works: enabled here, the Shizuku app running, and it allowed Javy (owner: the switch
             // showed on while Shizuku hadn't allowed Javy, and everything needing it was greyed out).
@@ -203,16 +204,16 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
             LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1_500); poll++ } }
             val enabled = remember(poll, tick) { DcmHolder.shizukuEnabled(a) }
             val problem = remember(poll, tick) { jav.dcm.android.ShizukuShell.problem(enabled) }
-            SwitchRow("Shizuku", if (enabled && problem != null) problem.replaceFirstChar { it.uppercase() } else "Screenshots, input, locking, closing apps",
+            SwitchRow("Shizuku", if (enabled && problem != null) problem.replaceFirstChar { it.uppercase() } else tr("Screenshots, input, locking, closing apps"),
                 enabled && problem == null) { on ->
                 if (on && enabled && problem != null && "isn't running" in problem)
                     a.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")?.let { a.startActivity(it) }
                 DcmHolder.setShizukuEnabled(a, on); tick++
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ SpecialAccess.requestForEnabled(a) }) { Text("Permissions") }
+                OutlinedButton({ SpecialAccess.requestForEnabled(a) }) { Text(tr("Permissions")) }
                 OutlinedButton({ SpecialAccess.openNotificationAccess(a) }) {
-                    Text(if (SpecialAccess.notificationAccessGranted(a)) "What's playing ✓" else "What's playing")
+                    Text(if (SpecialAccess.notificationAccessGranted(a)) tr("What's playing ✓") else tr("What's playing"))
                 }
             }
         }

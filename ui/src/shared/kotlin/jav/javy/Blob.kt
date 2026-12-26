@@ -31,18 +31,18 @@ fun Blob(level: Float, phase: Phase, color: Color, modifier: Modifier = Modifier
          /** The follow-up window after an answer: still open, but smaller and calmer than while you're heard (owner). */
          followUp: Boolean = false) {
     var t by remember { mutableFloatStateOf(0f) }
-    val speed by animateFloatAsState(when (phase) { Phase.THINKING -> 2.6f; Phase.LISTENING -> 1.4f; Phase.IDLE -> 0.6f; Phase.OFF -> 0.25f })
+    val speed by animateFloatAsState(when (phase) { Phase.THINKING -> 2.6f; Phase.LISTENING -> 1.4f; Phase.IDLE -> 0.6f; Phase.OFF -> 0.25f }, SafeTween())
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) withFrameNanos { now ->
-            if (last != 0L) t += (now - last) / 1e9f * speed
+            if (last != 0L && now > last) t += (now - last) / 1e9f * speed
             last = now
         }
     }
-    val lvl by animateFloatAsState(if (phase == Phase.LISTENING) level * (if (followUp) 0.6f else 1f) else 0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow))
+    val lvl by animateFloatAsState(if (phase == Phase.LISTENING) level * (if (followUp) 0.6f else 1f) else 0f, androidx.compose.animation.core.tween(110))
     val size by animateFloatAsState(when (phase) { Phase.OFF -> 0.45f; Phase.IDLE -> 0.7f; Phase.LISTENING -> if (followUp) 0.74f else 0.84f; Phase.THINKING -> 0.78f },
-        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow))
-    val glow by animateFloatAsState(when (phase) { Phase.OFF -> 0.4f; Phase.IDLE -> 0.9f; else -> 1f })
+        androidx.compose.animation.core.tween(450, easing = androidx.compose.animation.core.FastOutSlowInEasing))   // no springs: see SafeTween
+    val glow by animateFloatAsState(when (phase) { Phase.OFF -> 0.4f; Phase.IDLE -> 0.9f; else -> 1f }, SafeTween())
     val palette = remember(color) { paletteOf(color) }
 
     Canvas(modifier) {

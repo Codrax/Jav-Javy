@@ -20,6 +20,9 @@ data class JavySettings(
     val openOnWake: Boolean = true,
     /** Which wake sound (Chime.sounds). */
     val wakeSound: String = "bells",
+    /** The app's language (Strings.languages; "" = the system's). Picked in Settings on the phone; the PC follows the
+     *  system's (owner's call). */
+    val uiLanguage: String = "",
 )
 
 fun JavySettings.typeBoxOn(platformKind: String) = typeBox ?: (platformKind != "android")

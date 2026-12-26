@@ -1,5 +1,6 @@
 package jav.javy.android
 
+import jav.javy.tr
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -94,22 +95,22 @@ class JavyService : Service() {
         fun certNotification(ctx: Context, changed: Boolean) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(ALERTS) == null)
-                nm.createNotificationChannel(NotificationChannel(ALERTS, "Javy warnings", NotificationManager.IMPORTANCE_HIGH))
+                nm.createNotificationChannel(NotificationChannel(ALERTS, tr("Javy warnings"), NotificationManager.IMPORTANCE_HIGH))
             val open = android.app.PendingIntent.getActivity(ctx, 3, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
             nm.notify(7791, NotificationCompat.Builder(ctx, ALERTS)
                 .setSmallIcon(android.R.drawable.stat_sys_warning)
-                .setContentTitle(if (changed) "The proxy's certificate changed" else "Unrecognized proxy certificate")
-                .setContentText("Javy isn't talking to the proxy until you check it. Tap to review.")
+                .setContentTitle(if (changed) tr("The proxy's certificate changed") else tr("Unrecognized proxy certificate"))
+                .setContentText(tr("Javy isn't talking to the proxy until you check it. Tap to review."))
                 .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(open).build())
         }
 
         private fun notification(ctx: Context): Notification {
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            // Its own category (owner): "Foreground running notification", apart from the warnings, so it can be hidden
+            // Its own category (owner): tr("Foreground running notification"), apart from the warnings, so it can be hidden
             // on its own. Creating it again only renames an existing one (users' choices for it stay).
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Foreground running notification", NotificationManager.IMPORTANCE_LOW).apply {
-                setShowBadge(false); description = "Shown while Jav runs in the background (Android needs it)"
+                setShowBadge(false); description = tr("Shown while Jav runs in the background (Android needs it)")
             })
             val quiet = JavyRuntime.get(ctx).quietUntil.value
             val listening = JavyRuntime.get(ctx).settings.value.listening && quiet == 0L
@@ -121,10 +122,10 @@ class JavyService : Service() {
             if (quiet > 0) b.setWhen(quiet).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
             return b
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle(if (quiet > 0) "Jav is quiet for a while" else if (listening) "Jav is listening" else "Jav isn't listening")
-                .setContentText(last?.let { "Last done here: ${it.action}" + if (it.ok) "" else " (failed)" } ?: "Say \"Jav\" or open the app")
+                .setContentTitle(if (quiet > 0) tr("Jav is quiet for a while") else if (listening) tr("Jav is listening") else tr("Jav isn't listening"))
+                .setContentText(last?.let { tr("Last done here: {0}", it.action) + if (it.ok) "" else tr(" (failed)") } ?: tr("Say my name or open the app"))
                 .setOngoing(true).setSilent(true).setContentIntent(open)
-                .addAction(0, if (quiet > 0) "Listen now" else if (listening) "Stop listening" else "Listen", toggle)
+                .addAction(0, if (quiet > 0) tr("Listen now") else if (listening) tr("Stop listening") else tr("Listen"), toggle)
                 .build()
         }
     }

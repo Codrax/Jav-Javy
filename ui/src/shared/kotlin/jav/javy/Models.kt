@@ -103,7 +103,7 @@ internal fun ModelsScreen(javy: Javy, store: ModelStore, onBack: () -> Unit) = S
             .padding(start = 10.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Check, null, tint = if (kind == "none") Color(0xFF8E7CF0) else Color.Transparent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text("No model", color = Color.White, fontSize = 15.sp)
+            Text(tr("No model"), color = Color.White, fontSize = 15.sp)
         }
     }
     Section("Recommended") { list(built.take(1)) }
@@ -116,25 +116,25 @@ internal fun ModelsScreen(javy: Javy, store: ModelStore, onBack: () -> Unit) = S
         var adding by remember { mutableStateOf(false) }
         var url by remember { mutableStateOf("") }
         var error by remember { mutableStateOf<String?>(null) }
-        if (!adding) TextButton({ adding = true }) { Text("Download from URL", fontSize = 13.sp) }
+        if (!adding) TextButton({ adding = true }) { Text(tr("Download from URL"), fontSize = 13.sp) }
         else {
             OutlinedTextField(url, { url = it; error = null }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("GGUF file URL") }, isError = error != null, supportingText = error?.let { { Text(it) } })
+                label = { Text(tr("GGUF file URL")) }, isError = error != null, supportingText = error?.let { { Text(it) } })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton({ adding = false; url = ""; error = null }) { Text("Cancel") }
+                TextButton({ adding = false; url = ""; error = null }) { Text(tr("Cancel")) }
                 TextButton({
                     runCatching { store.addCustom(url) }.onSuccess { adding = false; url = "" }.onFailure { error = it.message }
-                }, enabled = url.isNotBlank()) { Text("Download") }
+                }, enabled = url.isNotBlank()) { Text(tr("Download")) }
             }
         }
     }
 
     deleting?.let { e ->
         AlertDialog(onDismissRequest = { deleting = null },
-            title = { Text("Delete ${e.name}?") },
-            text = { Text(if (e.file == active) "This is the model in use: Jav can't think until you pick another one." else "Frees ${gb(store.file(e).length()).ifBlank { "its space" }}.") },
-            confirmButton = { TextButton({ store.delete(e); deleting = null }) { Text("Delete") } },
-            dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } })
+            title = { Text(tr("Delete {0}?", e.name)) },
+            text = { Text(if (e.file == active) tr("This is the model in use: Jav can't think until you pick another one.") else tr("Frees {0}.", gb(store.file(e).length()).ifBlank { tr("its space") })) },
+            confirmButton = { TextButton({ store.delete(e); deleting = null }) { Text(tr("Delete")) } },
+            dismissButton = { TextButton({ deleting = null }) { Text(tr("Cancel")) } })
     }
 }
 
@@ -152,8 +152,8 @@ private fun ModelItem(r: ModelRow, active: Boolean, dl: ModelDownload?, onSelect
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(e.name, color = if (r.installed || running) Color.White else Color.White.copy(alpha = 0.75f), fontSize = 15.sp)
             val sub = when {
-                running -> "Downloading · ${gb(dl!!.done)} of ${gb(dl.total)}" + speed(dl.bytesPerSec, dl.total - dl.done)
-                dl?.error != null -> "Failed: ${dl.error}"
+                running -> tr("Downloading · {0} of {1}", gb(dl!!.done), gb(dl.total)) + speed(dl.bytesPerSec, dl.total - dl.done)
+                dl?.error != null -> tr("Failed: {0}", dl.error)
                 else -> listOf(e.note, gb(e.size)).filter { it.isNotBlank() }.joinToString(" · ")
             }
             if (sub.isNotBlank()) Text(sub, color = if (dl?.error != null) Color(0xFFFF8A80) else Color.White.copy(alpha = 0.5f), fontSize = 12.sp)

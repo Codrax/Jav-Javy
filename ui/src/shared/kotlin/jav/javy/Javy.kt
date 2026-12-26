@@ -127,6 +127,9 @@ class Javy(
     @Volatile private var listenOnce = false
 
     init {
+        // The app's words: the phone's pick, the PC's system language; English where there's no translation.
+        Strings.use(if (platform.kind == "android") initial.uiLanguage else "")
+        scope.launch { settings.collect { Strings.use(if (platform.kind == "android") it.uiLanguage else "") } }
         // Every wake (wake word or the assistant button): the chime, and the last request leaves the screen.
         scope.launch {
             var seen = -1
@@ -170,6 +173,21 @@ class Javy(
         listenOnce = false
         scope.launch { va.value?.end() }
         scope.launch { output.value?.stop() }
+    }
+
+    /**
+     * Frees the brain's model and speech recognition now (owner: "unload now", Settings and the PC tray); the wake word
+     * keeps listening and the next request loads them again. What was freed, or why not.
+     */
+    suspend fun unloadNow(): String {
+        val llm = (brain.value?.llm as? jav.brain.IdleLlm)
+        val stt = (vpu.value?.stt as? jav.vpu.IdleSpeechToText)
+        val a = llm?.unloadNow(); val b = stt?.unloadNow()
+        return when {
+            a == false || b == false -> "Busy right now: try again when Jav is done"
+            a == null && b == null -> "Nothing to free"
+            else -> "Freed: the next request loads it again"
+        }
     }
 
     fun updateSettings(f: (JavySettings) -> JavySettings) {

@@ -1,5 +1,6 @@
 package jav.javy.android
 
+import jav.javy.tr
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -57,10 +58,10 @@ class MainActivity : ComponentActivity() {
                 fun done() { prefs.edit().putBoolean("askedAssistant", true).apply(); ask = false }
                 AlertDialog(
                     onDismissRequest = { done() },
-                    title = { Text("Make Javy your assistant?") },
-                    text = { Text("Then holding the power button, or the assistant gesture, opens Jav over any app.") },
-                    confirmButton = { TextButton({ done(); AssistantRole.request(this@MainActivity) }) { Text("Set as default") } },
-                    dismissButton = { TextButton({ done() }) { Text("Not now") } },
+                    title = { Text(tr("Make Javy your assistant?")) },
+                    text = { Text(tr("Then holding the power button, or the assistant gesture, opens Jav over any app.")) },
+                    confirmButton = { TextButton({ done(); AssistantRole.request(this@MainActivity) }) { Text(tr("Set as default")) } },
+                    dismissButton = { TextButton({ done() }) { Text(tr("Not now")) } },
                 )
             }
         }

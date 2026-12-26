@@ -142,7 +142,7 @@ fun JavyPanel(
     LaunchedEffect(armed) { if (armed) { delay(3_000); armed = false } }
     LaunchedEffect(busy) { if (!busy) armed = false }
     val tint by androidx.compose.animation.animateColorAsState(
-        if (armed) androidx.compose.ui.graphics.lerp(settings.themeColor.asColor(), Color(0xFFE5484D), 0.75f) else settings.themeColor.asColor())
+        if (armed) androidx.compose.ui.graphics.lerp(settings.themeColor.asColor(), Color(0xFFE5484D), 0.75f) else settings.themeColor.asColor(), SafeTween())
     val blobItself = @Composable {
         Box(Modifier.size(blobSize).clickable(remember { MutableInteractionSource() }, null) {
             when {
@@ -176,9 +176,9 @@ fun JavyPanel(
             }
         }
     }
-    val hintText = if (armed) "Tap again to stop" else when (phase) {
-            Phase.OFF -> quietLeft(javy)?.let { "Quiet for $it · tap to talk" } ?: "Not listening · tap to talk"
-            Phase.IDLE -> if (turn == null) "Say my name or tap to talk" else null
+    val hintText = if (armed) tr("Tap again to stop") else when (phase) {
+            Phase.OFF -> quietLeft(javy)?.let { tr("Quiet for {0} · tap to talk", it) } ?: tr("Not listening · tap to talk")
+            Phase.IDLE -> if (turn == null) tr("Say my name or tap to talk") else null
             Phase.LISTENING -> if (said == null) "Listening…" else null
             Phase.THINKING -> null
         }
@@ -187,7 +187,7 @@ fun JavyPanel(
         // Fades and folds in / out instead of popping (owner: too many layout shifts on the PC).
         var last by remember { mutableStateOf(text.orEmpty()) }
         if (text != null) last = text
-        AnimatedVisibility(text != null, enter = fadeIn() + androidx.compose.animation.expandVertically(), exit = fadeOut() + androidx.compose.animation.shrinkVertically()) {
+        AnimatedVisibility(text != null, enter = fadeIn(SafeTween()) + androidx.compose.animation.expandVertically(SafeTween()), exit = fadeOut(SafeTween()) + androidx.compose.animation.shrinkVertically(SafeTween())) {
             run {
                 androidx.compose.animation.AnimatedContent(last, transitionSpec = { fadeIn() togetherWith fadeOut() }) { t ->
                     Text(t, color = textColor.copy(alpha = if (floating) 0.9f else 0.55f), fontSize = 14.sp, textAlign = TextAlign.Center, style = legible, modifier = Modifier.fillMaxWidth())
@@ -205,7 +205,7 @@ fun JavyPanel(
             if (showInput ?: settings.typeBoxOn(javy.platform.kind)) {
                 // The PC popup (owner): the type box only once the answer is done (not while listening or working).
                 val ready = !floating || (phase != Phase.LISTENING && phase != Phase.THINKING && (turn == null || turn.finished))
-                AnimatedVisibility(ready, enter = fadeIn() + androidx.compose.animation.expandVertically(), exit = fadeOut() + androidx.compose.animation.shrinkVertically()) {
+                AnimatedVisibility(ready, enter = fadeIn(SafeTween()) + androidx.compose.animation.expandVertically(SafeTween()), exit = fadeOut(SafeTween()) + androidx.compose.animation.shrinkVertically(SafeTween())) {
                     InputBar(javy, onDark, floating = floating)
                 }
             }
@@ -216,6 +216,9 @@ fun JavyPanel(
         }
     }
 }
+
+/** Animations that survive the PC popup resizing its window mid-frame (springs went NaN there and killed it). */
+internal fun <T> SafeTween() = androidx.compose.animation.core.tween<T>(240, easing = androidx.compose.animation.core.FastOutSlowInEasing)
 
 /**
  * The PC popup's top over the desktop (owner: "under a black moving gradient, like a shadow under the entire thing,
@@ -250,7 +253,7 @@ private fun ShadowBehind(content: @Composable () -> Unit) {
 fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, searchUrl: (String) -> String? = { null }) {
     Surface(modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(if (radius < 20.dp) 8.dp else 18.dp, RoundedCornerShape(radius), ambientColor = Color.Black.copy(alpha = 0.3f)),
         shape = RoundedCornerShape(radius), color = Color.White) {
-        Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(18.dp).animateContentSize(),
+        Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(18.dp).animateContentSize(SafeTween()),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val steps = turn.steps
             val answerStep = if (turn.finished) steps.indexOfLast { it.say.isNotBlank() } else -1
@@ -266,7 +269,7 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, se
             }
             when {
                 turn.finished -> {
-                    val answer = turn.answer.ifBlank { if (turn.status == "error") "Sorry, something went wrong${turn.error?.let { ": $it" } ?: "."}" else "" }
+                    val answer = turn.answer.ifBlank { if (turn.status == "error") tr("Sorry, something went wrong") + "${turn.error?.let { ": $it" } ?: "."}" else "" }
                     if (answer.isNotBlank()) TypedText(turn.id, answer)
                     // Pictures the searches found, under the answer (owner).
                     val pics = remember(turn.id, turn.steps.size) {
@@ -319,9 +322,9 @@ private fun ActionChip(a: PlannedAction, outcome: ActionOutcome?, link: String? 
         Icon(if (failed) Icons.Filled.Warning else iconFor(a.action), null, tint = tint, modifier = Modifier.size(17.dp))
         Spacer(Modifier.width(8.dp))
         Text(labelFor(a) + if (failed) " · didn't work" else "", color = tint, fontSize = 13.sp)
-        if (outcome == null) { Spacer(Modifier.width(6.dp)); Text("…", color = Muted, fontSize = 13.sp) }
+        if (outcome == null) { Spacer(Modifier.width(6.dp)); Text(tr("…"), color = Muted, fontSize = 13.sp) }
         else if (!failed) { Spacer(Modifier.width(6.dp)); Icon(Icons.Filled.Check, null, tint = Color(0xFF19A66B), modifier = Modifier.size(14.dp)) }
-        if (link != null) { Spacer(Modifier.width(10.dp)); Icon(OpenInBrowser, "Open in the browser", tint = Color(0xFF2F80ED), modifier = Modifier.size(16.dp)) }
+        if (link != null) { Spacer(Modifier.width(10.dp)); Icon(OpenInBrowser, tr("Open in the browser"), tint = Color(0xFF2F80ED), modifier = Modifier.size(16.dp)) }
     }
 }
 
@@ -353,29 +356,29 @@ private fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.content
 fun labelFor(a: PlannedAction): String {
     val g = a.args
     val what = when (a.action) {
-        "android-call.dial" -> "Call ${g.s("to") ?: g.s("number") ?: ""}"
-        "android-message.send" -> "Message ${g.s("to") ?: ""}"
-        "android-contacts.search" -> "Looked up ${g.s("query") ?: g.s("name") ?: "contacts"}"
-        "launch.app" -> "Open ${g.s("name") ?: g.s("package") ?: "app"}"
-        "launch.open", "browser.open" -> "Open ${g.s("url") ?: g.s("path") ?: ""}".trim()
-        "web.search" -> "Searched \"${g.s("query") ?: ""}\""
-        "web.read" -> "Read ${g.s("url")?.substringAfter("://")?.substringBefore("/") ?: "a page"}"
-        "screen.look" -> "Looked at ${g.s("device") ?: "the"} screen"
-        "launch.close", "window.close" -> "Close ${g.s("name") ?: g.s("package") ?: g.s("title") ?: ""}".trim()
-        "media.key" -> when (g.s("key")) { "next" -> "Next track"; "previous" -> "Previous track"; "play_pause", "playpause" -> "Play / pause"
-            "play" -> "Play"; "pause" -> "Pause"; "stop" -> "Stop"; else -> "Media ${g.s("key") ?: ""}" }
-        "media.volume" -> "Volume ${g.s("level") ?: g.s("delta") ?: g.s("percent") ?: ""}".trim()
-        "media.info" -> "Checked what's playing"
-        "info.get" -> "Checked the device"
-        "knowledge.remember" -> "Remembered: ${g.s("fact") ?: ""}"
-        "knowledge.forget" -> "Forgot: ${g.s("fact") ?: ""}"
-        "ai.tell" -> "Told ${a.device}"
-        "conversation.reset" -> "Started over"
-        "torch.set" -> "Torch ${if (g.s("on") == "false") "off" else "on"}"
-        "notify.show" -> "Notification"
-        "clipboard.set" -> "Copied to clipboard"
-        "clipboard.get" -> "Read the clipboard"
-        "lock.screen" -> "Locked the screen"
+        "android-call.dial" -> tr("Call {0}", g.s("to") ?: g.s("number") ?: "")
+        "android-message.send" -> tr("Message {0}", g.s("to") ?: "")
+        "android-contacts.search" -> tr("Looked up {0}", g.s("query") ?: g.s("name") ?: tr("contacts"))
+        "launch.app" -> tr("Open {0}", g.s("name") ?: g.s("package") ?: tr("app"))
+        "launch.open", "browser.open" -> tr("Open {0}", g.s("url") ?: g.s("path") ?: "").trim()
+        "web.search" -> tr("Searched \"{0}\"", g.s("query") ?: "")
+        "web.read" -> tr("Read {0}", g.s("url")?.substringAfter("://")?.substringBefore("/") ?: tr("a page"))
+        "screen.look" -> tr("Looked at the screen") + (g.s("device")?.let { " · $it" } ?: "")
+        "launch.close", "window.close" -> tr("Close {0}", g.s("name") ?: g.s("package") ?: g.s("title") ?: "").trim()
+        "media.key" -> when (g.s("key")) { "next" -> tr("Next track"); "previous" -> tr("Previous track"); "play_pause", "playpause" -> tr("Play / pause")
+            "play" -> tr("Play"); "pause" -> tr("Pause"); "stop" -> tr("Stop"); else -> tr("Media {0}", g.s("key") ?: "") }
+        "media.volume" -> tr("Volume {0}", g.s("level") ?: g.s("delta") ?: g.s("percent") ?: "").trim()
+        "media.info" -> tr("Checked what's playing")
+        "info.get" -> tr("Checked the device")
+        "knowledge.remember" -> tr("Remembered: {0}", g.s("fact") ?: "")
+        "knowledge.forget" -> tr("Forgot: {0}", g.s("fact") ?: "")
+        "ai.tell" -> tr("Told {0}", a.device)
+        "conversation.reset" -> tr("Started over")
+        "torch.set" -> if (g.s("on") == "false") tr("Torch off") else tr("Torch on")
+        "notify.show" -> tr("Notification")
+        "clipboard.set" -> tr("Copied to clipboard")
+        "clipboard.get" -> tr("Read the clipboard")
+        "lock.screen" -> tr("Locked the screen")
         else -> a.action.substringAfter('.').replace('_', ' ').replaceFirstChar { it.uppercase() }
     }
     val on = a.device.takeIf { a.action != "ai.tell" && !a.action.startsWith("knowledge.") && a.action != "conversation.reset" && it.isNotBlank() }
@@ -394,7 +397,7 @@ fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier, floatin
         .then(if (floating) Modifier.shadow(8.dp, shape, ambientColor = Color.Black.copy(alpha = 0.3f)) else Modifier).clip(shape).background(bg)
         .padding(start = 18.dp, end = 6.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (text.isEmpty()) Text("Type…", color = fg.copy(alpha = 0.45f), fontSize = 16.sp)
+            if (text.isEmpty()) Text(tr("Type…"), color = fg.copy(alpha = 0.45f), fontSize = 16.sp)
             BasicTextField(text, { text = it }, singleLine = true, textStyle = TextStyle(color = fg, fontSize = 16.sp),
                 cursorBrush = SolidColor(fg), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth())

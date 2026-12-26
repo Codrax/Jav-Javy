@@ -1,5 +1,6 @@
 package jav.javy.android
 
+import jav.javy.tr
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -29,7 +30,7 @@ class ListenTileService : TileService() {
         val on = JavyRuntime.get(this).settings.value.listening
         t.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         t.label = "Jav"
-        if (Build.VERSION.SDK_INT >= 29) t.subtitle = if (on) "Listening" else "Not listening"
+        if (Build.VERSION.SDK_INT >= 29) t.subtitle = if (on) tr("Listening") else tr("Not listening")
         t.updateTile()
     }
 }
