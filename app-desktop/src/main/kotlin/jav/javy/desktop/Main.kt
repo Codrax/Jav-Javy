@@ -493,6 +493,7 @@ private fun Overlay(javy: Javy) {
         if (visible) androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing) else androidx.compose.animation.core.tween(180))
 
     val widthDp = 440   // 392 dp of content + room for the shadow
+    var overlayWindow by remember { mutableStateOf<java.awt.Window?>(null) }
     val margin = 16
     val bounds = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
     Window(
@@ -521,6 +522,7 @@ private fun Overlay(javy: Javy) {
         dispose = { it.dispose() },
     ) {
         focused = LocalWindowInfo.current.isWindowFocused
+        overlayWindow = window
         val density = LocalDensity.current.density
         Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
             .onSizeChanged { sz -> val h = kotlin.math.ceil(sz.height / density).toInt().coerceAtLeast(40); if (window.height != h) window.setSize(widthDp, h) }
@@ -552,7 +554,7 @@ private fun Overlay(javy: Javy) {
             }
         }
     }
-    typeAt?.let { at -> TypingWindow(javy, at) { typeAt = null; lastActive = System.currentTimeMillis() } }
+    typeAt?.let { at -> TypingWindow(javy, at, overlayWindow) { typeAt = null; lastActive = System.currentTimeMillis() } }
 }
 
 /**
@@ -561,13 +563,16 @@ private fun Overlay(javy: Javy) {
  * which KWin focuses. Enter sends, Esc or clicking elsewhere closes it.
  */
 @androidx.compose.runtime.Composable
-private fun TypingWindow(javy: Javy, at: java.awt.Rectangle, close: () -> Unit) {
-    Window(
+private fun TypingWindow(javy: Javy, at: java.awt.Rectangle, owner: java.awt.Window?, close: () -> Unit) {
+    // A dialog owned by the popup: KWin marks it transient, and tilers leave transient windows alone (owner: Polonium
+    // tiled the free-standing one); it still gets the keyboard (tested on KWin 6.8, XWayland).
+    androidx.compose.ui.window.DialogWindow(
         visible = true,
+        onPreviewKeyEvent = { false },
         onKeyEvent = { e -> if (e.key == Key.Escape) { close(); true } else false },
         create = {
-            ComposeWindow().apply {
-                type = java.awt.Window.Type.UTILITY   // tilers and the taskbar leave utility windows alone
+            androidx.compose.ui.awt.ComposeDialog(owner, java.awt.Dialog.ModalityType.MODELESS).apply {
+                type = java.awt.Window.Type.UTILITY
                 isUndecorated = true
                 isTransparent = true
                 isAlwaysOnTop = true
