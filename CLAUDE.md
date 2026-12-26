@@ -28,9 +28,12 @@ app-android/   com.codrutsoft.jav.javy. JavyService (one FGS: mic + specialUse) 
                MainActivity (dashboard, asks once to become the default assistant), AssistActivity (see-through
                overlay for the assist gesture / power-button hold), JavyInteractionService + session + a stub
                RecognitionService (Android's assistant role needs them), ListenTileService (Quick Settings tile).
-app-desktop/   One process with all four modules. Tray icon (open, Listening ✓, quit), dashboard window (closing it
-               keeps Jav running in the tray), transparent always-on-top overlay at the top right that appears while
-               Jav listens / thinks / answers.
+app-desktop/   One process with all four modules, no main window (owner's call). The overlay (blob, your words, the
+               answer, a type box) at the top right is Jav on the PC: an override-redirect surface (AWT POPUP type on
+               X11/XWayland), so no frame, no taskbar / Alt+Tab entry, never focused by itself, exactly as tall as its
+               content. Settings window (Settings with Customize one tap away) only on --settings, tray → Settings, or
+               "Jav, open your settings" (the brain's app.settings). Tray: left click = listening on/off; menu = Settings,
+               About, Quit. Icon: a green-pink blob, dark with a red slash when not listening (drawn in code: blobImage).
 ```
 
 ## Commands
@@ -52,5 +55,7 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Theme colour tints the blob (palette around it). Wake words: only trained models can be picked
   (`VaConfig.disabledWakeWords`); the last one can't be switched off. Gender only changes how Jav talks about itself.
 - Faster finals (owner): VPU `fastFinals`, off by default, in Javy's Settings and the standalone VPU's.
+- "Open your settings" by voice: Javy adds `app.settings` to the brain's own device (`Supervisor.appActions`):
+  the PC opens the settings window, the phone MainActivity on the Settings page.
 - Default assistant: Android's role prompt where allowed, else its "Digital assistant app" settings. The session
   opens AssistActivity and hides itself.

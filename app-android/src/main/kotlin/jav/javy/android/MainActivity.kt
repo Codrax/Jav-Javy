@@ -2,6 +2,7 @@ package jav.javy.android
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -41,7 +42,8 @@ class MainActivity : ComponentActivity() {
         val javy = JavyRuntime.get(this)
         val prefs = getSharedPreferences("javy", Context.MODE_PRIVATE)
         setContent {
-            var page by remember { mutableStateOf(Page.HOME) }
+            var page by remember { mutableStateOf(if (intent?.getStringExtra(EXTRA_PAGE) == "settings") Page.SETTINGS else Page.HOME) }
+            pageSetter = { page = it }
             var ask by remember { mutableStateOf(!prefs.getBoolean("askedAssistant", false) && !AssistantRole.held(this)) }
             BackHandler(enabled = page != Page.HOME) { page = Page.HOME }
             Box(Modifier.fillMaxSize()) {
@@ -58,6 +60,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    private var pageSetter: (Page) -> Unit = {}
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getStringExtra(EXTRA_PAGE) == "settings") pageSetter(Page.SETTINGS)
     }
 
     override fun onResume() { super.onResume(); Grants.attach(this) }
@@ -78,3 +86,6 @@ class MainActivity : ComponentActivity() {
 
     companion object { private const val PERMS = 7701 }
 }
+
+/** Extra for MainActivity: "settings" opens it on the Settings page ("Jav, open your settings"). */
+const val EXTRA_PAGE = "page"

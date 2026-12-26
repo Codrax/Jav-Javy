@@ -44,6 +44,8 @@ interface JavyPlatform {
     val brainLinked: StateFlow<Boolean?>
     /** Platform rows at the end of Settings (phone: default assistant, Shizuku). */
     @Composable fun ExtraSettings() {}
+    /** "Jav, open settings" (the brain's app.settings): the PC opens its settings window, the phone the Settings page. */
+    fun openSettings() {}
 }
 
 /** The blob's mood. */
@@ -101,6 +103,8 @@ class Javy(
                 seen = s.wakeCount
             }
         }
+        // The brain can open this app's settings ("Jav, open your settings").
+        scope.launch { brain.collect { it?.appActions = mapOf("app.settings" to { platform.openSettings() }) } }
         // "Listening" off: stop the engine as soon as it exists (the mic is released).
         scope.launch { va.collect { e -> if (e != null && !settings.value.listening) e.stop() } }
         // A one-off session ended: back to not listening.

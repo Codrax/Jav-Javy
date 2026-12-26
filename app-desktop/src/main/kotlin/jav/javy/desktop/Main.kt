@@ -1,6 +1,25 @@
 package jav.javy.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindow
+import androidx.compose.ui.window.rememberDialogState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,7 +113,7 @@ Javy: Jav's voice activation, speech recognition, brain and device control in on
   --jav <dir>          the folder with the module repos (models are read from there; default: ..)
   --config-dir <dir>   Javy's settings (default: ~/.config/javy; device identities stay in ~/.config/jav-dcm, jav-brain)
   --mic <name>         capture device (substring)
-  --background         start in the tray (no dashboard window)
+  --settings           open the settings window at start (otherwise: only the tray icon and the overlay)
   --no-dcm             don't run device control here (e.g. the standalone one is running)
 """
 
@@ -185,6 +204,9 @@ fun main(args: Array<String>) {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val linked: StateFlow<Boolean?> = runFlow.flatMapLatest { r -> r.link?.engine?.linkState?.map { it.connected } ?: flowOf(null) }
         .stateIn(scope, SharingStarted.Eagerly, null)
+    // The settings window: --settings, the tray's "Settings", or "Jav, open your settings" (the brain's app.settings).
+    val settingsOpen = MutableStateFlow("settings" in opts)
+    val settingsAsked = MutableStateFlow(0)
     val platform = object : JavyPlatform {
         override val kind = "desktop"
         override val processors = listOf("auto", "gpu", "cpu")
@@ -202,6 +224,7 @@ fun main(args: Array<String>) {
             }
         }
         override fun playChime() = playPcm(Chime.pcm, Chime.RATE)
+        override fun openSettings() { settingsOpen.value = true; settingsAsked.value++ }
     }
     val javy = Javy(settings, platform, MutableStateFlow(va), MutableStateFlow(vpu), brainFlow, MutableStateFlow(dcm))
     va.start()
@@ -235,40 +258,74 @@ fun main(args: Array<String>) {
         }
         shot(out.replace(".png", "-settings.png"), 520, 1800) { JavyApp(javy, page = jav.javy.Page.SETTINGS) }
         shot(out.replace(".png", "-customize.png"), 520, 1700) { JavyApp(javy, page = jav.javy.Page.CUSTOMIZE) }
+        javax.imageio.ImageIO.write(blobImage(true, 128), "png", File(out.replace(".png", "-icon-on.png")))
+        javax.imageio.ImageIO.write(blobImage(false, 128), "png", File(out.replace(".png", "-icon-off.png")))
         println("Rendered $out")
         exitProcess(0)
     }
 
     application {
-        var dashboard by remember { mutableStateOf("background" !in opts) }
-        var dashboardFocused by remember { mutableStateOf(false) }
+        val showSettings by settingsOpen.collectAsState()
+        val asked by settingsAsked.collectAsState()
+        var about by remember { mutableStateOf(false) }
         val s by javy.settings.collectAsState()
         val quit = { exitApplication(); exitProcess(0) }
 
+        // Left click: listening on/off (the icon is grey when off). Right click: the menu.
         Tray(
-            icon = remember(s.listening, s.themeColor) { trayIcon(if (s.listening) Color(s.themeColor.toInt()) else Color.Gray) },
+            icon = remember(s.listening) { blobIcon(s.listening) },
             tooltip = "Javy" + if (s.listening) " · listening" else " · not listening",
-            onAction = { dashboard = true },
+            onAction = { javy.setListening(!javy.settings.value.listening) },
             menu = {
-                Item("Open Javy", onClick = { dashboard = true })
-                CheckboxItem("Listening", checked = s.listening, onCheckedChange = { javy.setListening(it) })
+                Item("Settings", onClick = { platform.openSettings() })
+                Item("About", onClick = { about = true })
                 Separator()
                 Item("Quit", onClick = { quit() })
             },
         )
 
-        if (dashboard) Window(onCloseRequest = { dashboard = false }, title = "Javy", state = rememberWindowState(width = 520.dp, height = 860.dp)) {
-            dashboardFocused = LocalWindowInfo.current.isWindowFocused
-            JavyApp(javy)
+        if (showSettings) Window(onCloseRequest = { settingsOpen.value = false }, title = "Javy settings",
+            icon = remember { blobIcon(true, 256) },
+            state = rememberWindowState(width = 560.dp, height = 860.dp, position = WindowPosition(Alignment.Center))) {
+            LaunchedEffect(asked) { window.toFront(); window.requestFocus() }
+            JavyApp(javy, page = jav.javy.Page.SETTINGS, settingsOnly = true)
         }
 
-        Overlay(javy, hidden = dashboard && dashboardFocused)
+        if (about) DialogWindow(onCloseRequest = { about = false }, title = "About Javy", resizable = false,
+            state = rememberDialogState(size = DpSize(380.dp, 300.dp), position = WindowPosition(Alignment.Center))) {
+            About(javy)
+        }
+
+        Overlay(javy)
     }
 }
 
-/** The PC's Siri-style overlay: a transparent window at the top right with the blob, your words and the answer. */
 @androidx.compose.runtime.Composable
-private fun Overlay(javy: Javy, hidden: Boolean) {
+private fun About(javy: Javy) {
+    val s by javy.settings.collectAsState()
+    val brain by javy.brain.collectAsState()
+    jav.javy.JavyTheme {
+        Column(Modifier.fillMaxSize().background(Color(0xFF0B0B10)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            jav.javy.Blob(0.3f, Phase.IDLE, Color(s.themeColor.toInt()), Modifier.size(90.dp))
+            Text("Javy", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text("Jav, your local-first voice assistant", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+            Text("Voice activation · speech recognition · brain · device control, all on this PC. Audio never leaves it.",
+                color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, textAlign = TextAlign.Center)
+            Text("Model: " + (brain?.let { it.config.model.path.substringAfterLast('/').removeSuffix(".gguf") } ?: "starting…"),
+                color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * The PC's Siri-style overlay: the blob, your words and the answer at the top right, over everything. Not a window:
+ * an override-redirect surface (AWT's POPUP type on X11/XWayland): no frame, no taskbar or Alt+Tab entry, the window
+ * manager doesn't move, stack or focus it. It never takes focus by itself (a wake word doesn't steal your typing);
+ * clicking into its type box does. It's exactly as tall as what it shows, so it blocks no clicks around it.
+ */
+@androidx.compose.runtime.Composable
+private fun Overlay(javy: Javy) {
     val phase by javy.phase.collectAsState()
     val turns by javy.turns.collectAsState()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -277,16 +334,35 @@ private fun Overlay(javy: Javy, hidden: Boolean) {
     val working = turns.shown().firstOrNull()?.let { !it.finished } == true
     if (phase == Phase.LISTENING || phase == Phase.THINKING || working) lastActive = now
     var focused by remember { mutableStateOf(false) }
-    val visible = !hidden && (now - lastActive < 9_000 || focused)
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val visible = now - lastActive < 9_000 || focused || hovered
 
-    val width = 420.dp
+    val widthDp = 420
+    val margin = 16
     val bounds = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
-    val state = rememberWindowState(size = DpSize(width, Dp.Unspecified),
-        position = WindowPosition((bounds.x + bounds.width).dp - width - 16.dp, (bounds.y + 16).dp))
-    Window(onCloseRequest = {}, visible = visible, title = "Javy overlay", state = state, undecorated = true, transparent = true,
-        alwaysOnTop = true, resizable = false) {
+    Window(
+        visible = visible,
+        onKeyEvent = { e -> if (e.key == Key.Escape) { lastActive = 0; focused = false; true } else false },
+        create = {
+            ComposeWindow().apply {
+                type = java.awt.Window.Type.POPUP   // X11: override-redirect
+                isUndecorated = true
+                isTransparent = true
+                isAlwaysOnTop = true
+                isAutoRequestFocus = false
+                title = "Javy"
+                setSize(widthDp, 220)
+                setLocation(bounds.x + bounds.width - widthDp - margin, bounds.y + margin)
+            }
+        },
+        dispose = { it.dispose() },
+    ) {
         focused = LocalWindowInfo.current.isWindowFocused
-        Box(Modifier.width(width).padding(8.dp)) {
+        val density = LocalDensity.current.density
+        Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
+            .onSizeChanged { sz -> val h = kotlin.math.ceil(sz.height / density).toInt().coerceAtLeast(40); if (window.height != h) window.setSize(widthDp, h) }
+            .hoverable(hover).padding(8.dp)) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xF00E0E14)).padding(vertical = 14.dp)) {
                 JavyPanel(javy, blobTop = true, modifier = Modifier.fillMaxWidth(), blobSize = 120.dp, onDark = true, onlyRecent = true, fill = false)
             }
@@ -294,16 +370,44 @@ private fun Overlay(javy: Javy, hidden: Boolean) {
     }
 }
 
-private fun trayIcon(c: Color): BitmapPainter {
-    val img = BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB)
+/**
+ * Javy's icon, a little blob like the overlay's (owner's design): green-pink while listening; dark with a red slash
+ * across it when listening is off. Drawn in code (no image files), used for the tray and the settings window.
+ */
+private fun blobIcon(active: Boolean, size: Int = 64): BitmapPainter = BitmapPainter(blobImage(active, size).toComposeImageBitmap())
+
+internal fun blobImage(active: Boolean, size: Int): BufferedImage {
+    val img = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
     val g = img.createGraphics()
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-    val awt = java.awt.Color(c.red, c.green, c.blue)
-    g.paint = java.awt.RadialGradientPaint(32f, 32f, 30f, floatArrayOf(0f, 0.55f, 1f),
-        arrayOf(java.awt.Color(255, 255, 255, 230), awt, java.awt.Color(awt.red, awt.green, awt.blue, 0)))
-    g.fillOval(2, 2, 60, 60)
+    g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+    val f = size / 64f
+    fun c(rgb: Int, a: Int) = java.awt.Color((rgb shr 16) and 0xFF, (rgb shr 8) and 0xFF, rgb and 0xFF, a)
+    fun lobe(cx: Float, cy: Float, r: Float, rgb: Int, a: Int) {
+        g.paint = java.awt.RadialGradientPaint(cx * f, cy * f, r * f, floatArrayOf(0f, 0.6f, 1f), arrayOf(c(rgb, a), c(rgb, a * 2 / 3), c(rgb, 0)))
+        g.fill(java.awt.geom.Ellipse2D.Float((cx - r) * f, (cy - r) * f, 2 * r * f, 2 * r * f))
+    }
+    val body = java.awt.geom.Ellipse2D.Float(4 * f, 4 * f, 56 * f, 56 * f)
+    if (active) {
+        g.clip = body
+        g.paint = java.awt.RadialGradientPaint(32 * f, 32 * f, 30 * f, floatArrayOf(0f, 1f), arrayOf(c(0x1E1A2E, 255), c(0x120F1C, 255)))
+        g.fill(body)
+        lobe(22f, 24f, 30f, 0x2EE59D, 255)   // green
+        lobe(44f, 42f, 30f, 0xFF4FA3, 255)   // pink
+        lobe(40f, 18f, 18f, 0x9B7BFF, 170)   // a touch of violet where they meet
+        lobe(26f, 22f, 12f, 0xFFFFFF, 150)   // highlight
+        g.clip = null
+    } else {
+        g.paint = java.awt.RadialGradientPaint(26 * f, 24 * f, 34 * f, floatArrayOf(0f, 1f), arrayOf(c(0x4A4A57, 255), c(0x1C1C24, 255)))
+        g.fill(body)
+        g.paint = c(0x000000, 90); g.stroke = java.awt.BasicStroke(1.5f * f); g.draw(body)
+        // The slash: a dark edge under the red so it reads on light and dark panels.
+        val slash = java.awt.geom.Line2D.Float(12 * f, 52 * f, 52 * f, 12 * f)
+        g.paint = c(0x1C1C24, 255); g.stroke = java.awt.BasicStroke(11 * f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND); g.draw(slash)
+        g.paint = c(0xF2414B, 255); g.stroke = java.awt.BasicStroke(6.5f * f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND); g.draw(slash)
+    }
     g.dispose()
-    return BitmapPainter(img.toComposeImageBitmap())
+    return img
 }
 
 private fun playPcm(pcm: ShortArray, rate: Int) {
@@ -319,7 +423,7 @@ private fun playPcm(pcm: ShortArray, rate: Int) {
 
 private fun parseArgs(args: Array<String>): Map<String, String> {
     val out = mutableMapOf<String, String>()
-    val flags = setOf("background", "no-dcm", "help")
+    val flags = setOf("settings", "background", "no-dcm", "help")
     var i = 0
     while (i < args.size) {
         val k = args[i].removePrefix("--")

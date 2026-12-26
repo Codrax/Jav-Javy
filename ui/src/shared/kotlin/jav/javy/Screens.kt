@@ -3,6 +3,7 @@ package jav.javy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,16 +81,18 @@ fun JavyTheme(content: @Composable () -> Unit) {
  * [blobTopOverride]: the PC dashboard always puts it on top; the phone follows the setting.
  */
 @Composable
-fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean? = null, page: Page = Page.HOME, onPage: (Page) -> Unit = {}) {
+/** [settingsOnly]: the PC's settings window: Settings with Customize one tap away, no home screen (the overlay is Jav there). */
+fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean? = null, page: Page = Page.HOME, onPage: (Page) -> Unit = {},
+            settingsOnly: Boolean = false) {
     var current by remember(page) { mutableStateOf(page) }
     fun go(p: Page) { current = p; onPage(p) }
     val settings by javy.settings.collectAsState()
     JavyTheme {
         Box(modifier.fillMaxSize().background(Bg)) {
             when (current) {
-                Page.HOME -> Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) })
-                Page.SETTINGS -> SettingsScreen(javy) { go(Page.HOME) }
-                Page.CUSTOMIZE -> CustomizeScreen(javy) { go(Page.HOME) }
+                Page.HOME -> if (settingsOnly) SettingsScreen(javy, null) { go(Page.CUSTOMIZE) } else Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) })
+                Page.SETTINGS -> if (settingsOnly) SettingsScreen(javy, null) { go(Page.CUSTOMIZE) } else SettingsScreen(javy, { go(Page.HOME) })
+                Page.CUSTOMIZE -> CustomizeScreen(javy) { go(if (settingsOnly) Page.SETTINGS else Page.HOME) }
             }
         }
     }
@@ -131,10 +134,11 @@ fun ListeningPill(javy: Javy) {
 // ---------------------------------------------------------------------------------------------------- Settings
 
 @Composable
-private fun Screen(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+private fun Screen(title: String, onBack: (() -> Unit)?, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+        Row(Modifier.fillMaxWidth().padding(8.dp).then(if (onBack == null) Modifier.padding(start = 12.dp, top = 8.dp) else Modifier),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
             Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
@@ -177,12 +181,22 @@ private fun Choice(options: List<Pair<String, String>>, selected: String, onSele
 }
 
 @Composable
-private fun SettingsScreen(javy: Javy, onBack: () -> Unit) = Screen("Settings", onBack) {
+private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onCustomize: (() -> Unit)? = null) = Screen("Settings", onBack) {
     val s by javy.settings.collectAsState()
     val vaEngine by javy.va.collectAsState()
     val vpuEngine by javy.vpu.collectAsState()
     val brain by javy.brain.collectAsState()
     val dcm by javy.dcm.collectAsState()
+
+    if (onCustomize != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable { onCustomize() }.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Blob(0.3f, Phase.IDLE, s.themeColor.asColor(), Modifier.size(44.dp))
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text("Customize ${brain?.config?.name?.ifBlank { null } ?: "Jav"}", color = Color.White, fontSize = 16.sp)
+            Text("Colour, name, gender, wake words, personality and knowledge", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        }
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
+    }
 
     Section("Javy") {
         SwitchRow("Listening", "Wake word on. Off frees the mic; you can still type or tap the blob.", s.listening) { javy.setListening(it) }
@@ -190,8 +204,8 @@ private fun SettingsScreen(javy: Javy, onBack: () -> Unit) = Screen("Settings", 
             javy.updateSettings { it.copy(chime = on) }
             if (on) runCatching { javy.platform.playChime() }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (javy.platform.kind == "android") "Blob position" else "Blob position (dashboard)", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        if (javy.platform.kind == "android") Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Blob position", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
             Choice(listOf("bottom" to "Bottom", "top" to "Top"), s.blobPosition) { p -> javy.updateSettings { it.copy(blobPosition = p) } }
         }
     }

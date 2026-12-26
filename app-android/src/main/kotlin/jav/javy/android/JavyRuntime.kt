@@ -88,6 +88,11 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
         if (restart) Thread { BrainHolder.restart(ctx) }.start() else BrainHolder.brain.value?.config = c
     }
 
+    override fun openSettings() {
+        ctx.startActivity(android.content.Intent(ctx, MainActivity::class.java).putExtra(EXTRA_PAGE, "settings")
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+
     override fun playChime() {
         Thread {
             runCatching {
