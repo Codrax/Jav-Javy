@@ -52,6 +52,11 @@ interface JavyPlatform {
     fun playChime(id: String)
     /** Is this Jav linked to the proxy as a device ("ai")? Null = no proxy. */
     val brainLinked: StateFlow<Boolean?>
+    /**
+     * Pairs this Jav and this device's device control with the proxy at [url], using [password] once (owner: it isn't
+     * stored). Null = done, else what went wrong.
+     */
+    suspend fun pairProxy(url: String, fingerprint: String, password: String): String? = "not supported here"
     /** Platform rows at the end of Settings (phone: default assistant, Shizuku). */
     @Composable fun ExtraSettings() {}
     /** "Jav, open settings" (the brain's app.settings): the PC opens its settings window, the phone the Settings page. */

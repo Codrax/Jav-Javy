@@ -246,6 +246,10 @@ fun main(args: Array<String>) {
         override val processors = listOf("auto", "gpu", "cpu")
         override val models = jav.brain.ModelStore(brainModels, "desktop")
         override val brainLinked = linked
+        override suspend fun pairProxy(url: String, fingerprint: String, password: String): String? =
+            jav.brain.ProxyPairing.pair(url, fingerprint, password,
+                listOfNotNull(jav.brain.ProxyPairing.linkIdentity(linkDir, runFlow.value.brain.config.deviceId), dcm?.config?.value),
+                jav.javy.ProxyTrust::ask)
         override fun saveSettings(s: JavySettings) = save(settingsFile, JavySettings.serializer(), s)
         override fun saveVa(c: VaConfig) = save(vaFile, VaConfig.serializer(), c)
         override fun saveVpu(c: VpuConfig) = save(vpuFile, VpuConfig.serializer(), c)

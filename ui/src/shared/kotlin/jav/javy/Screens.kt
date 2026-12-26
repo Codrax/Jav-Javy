@@ -424,7 +424,6 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             if (restarting || reconnecting) androidx.compose.material3.CircularProgressIndicator(Modifier.size(14.dp), color = Color.White.copy(alpha = 0.8f), strokeWidth = 2.dp)
         }) {
             var url by remember(cfg) { mutableStateOf(cfg.capUrl) }
-            var pw by remember(cfg) { mutableStateOf(cfg.capPassword) }
             var pin by remember(cfg) { mutableStateOf(cfg.capFingerprint) }
             val linked by javy.platform.brainLinked.collectAsState()
             val dcmLink = dcm?.linkState?.collectAsState()?.value
@@ -438,13 +437,9 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 LinkMark("Knowledge", knowledgeOn)
             }
             OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Address (https://host:7720 or https://name)") }, singleLine = true)
-            OutlinedTextField(pw, { pw = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
             OutlinedTextField(pin, { pin = it }, Modifier.fillMaxWidth(), label = { Text("Certificate fingerprint (optional)") }, singleLine = true)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Also enabled while the link is down (owner): retry without editing a field.
-            SaveButton(url != cfg.capUrl || pw != cfg.capPassword || pin != cfg.capFingerprint ||
-                (url.isNotBlank() && !restarting && (linked != true || (dcm != null && dcmLink?.connected != true))), "Save & connect") {
-                javy.saveBrain(cfg.copy(capUrl = url.trim(), capPassword = pw, capFingerprint = pin.trim()), restart = true)
+            fun connect() {
+                javy.saveBrain(cfg.copy(capUrl = url.trim(), capPassword = "", capFingerprint = pin.trim()), restart = true)
                 // Device control links to the same proxy.
                 runCatching { URI(url.trim()) }.getOrNull()?.let { u ->
                     dcm?.let { d ->
@@ -453,7 +448,14 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                     }
                 }
             }
+            // The password is asked once, to pair this Jav and its device control with the proxy, and not stored (owner).
+            var asking by remember { mutableStateOf(false) }
+            // Also enabled while the link is down (owner): retry.
+            SaveButton(url != cfg.capUrl || pin != cfg.capFingerprint || cfg.capPassword.isNotEmpty() ||
+                (url.isNotBlank() && !restarting && (linked != true || (dcm != null && dcmLink?.connected != true))), "Save & connect") {
+                if (url.isBlank()) connect() else asking = true
             }
+            if (asking) PairDialog(onDismiss = { asking = false }) { password -> javy.platform.pairProxy(url.trim(), pin.trim(), password).also { if (it == null) { asking = false; connect() } } }
         }
         // Proxy Offload (owner): this Jav's thinking runs on another Jav's model, through the proxy (hearing, actions and
         // the voice stay here). None / Enabled (always; picks among the chosen Javs, any if none is chosen) / If available
@@ -526,6 +528,37 @@ private fun SaveButton(enabled: Boolean, label: String = "Save", onClick: () -> 
 private val CancelCircle = androidx.compose.ui.graphics.vector.ImageVector.Builder("Cancel", 24.dp, 24.dp, 24f, 24f).addPath(
     androidx.compose.ui.graphics.vector.addPathNodes("M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z"),
     fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
+
+/** Asks for the proxy's password, pairs, shows what went wrong. [pair] returns null when paired. */
+@Composable
+private fun PairDialog(onDismiss: () -> Unit, pair: suspend (String) -> String?) {
+    var pw by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    fun go() { if (pw.isNotEmpty() && !busy) { busy = true; error = null; scope.launch { error = pair(pw); busy = false } } }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        containerColor = CardBg, titleContentColor = Color.White, textContentColor = Color.White.copy(alpha = 0.8f),
+        title = { Text("Proxy password") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Used once to pair this device. It isn't saved.", fontSize = 14.sp)
+                OutlinedTextField(pw, { pw = it; error = null }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true,
+                    enabled = !busy, visualTransformation = PasswordVisualTransformation(), isError = error != null,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { go() }))
+                error?.let { Text(it, color = Color(0xFFFF6B6B), fontSize = 13.sp) }
+            }
+        },
+        confirmButton = {
+            Button({ go() }, enabled = pw.isNotEmpty() && !busy, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), color = Color.Black, strokeWidth = 2.dp) else Text("Connect")
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton({ onDismiss() }, enabled = !busy) { Text("Cancel", color = Color.White) } },
+    )
+}
 
 @Composable
 private fun LinkMark(label: String, ok: Boolean) {

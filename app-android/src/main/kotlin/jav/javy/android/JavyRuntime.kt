@@ -89,6 +89,11 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
     override val brainLinked: StateFlow<Boolean?> = BrainHolder.linkFlow
         .flatMapLatest { l -> l?.engine?.linkState?.map { it.connected } ?: flowOf(null) }
         .stateIn(scope, SharingStarted.Eagerly, null)
+    override suspend fun pairProxy(url: String, fingerprint: String, password: String): String? =
+        jav.brain.ProxyPairing.pair(url, fingerprint, password,
+            listOf(jav.brain.ProxyPairing.linkIdentity(java.io.File(ctx.filesDir, "link"), BrainHolder.brain.value?.config?.deviceId ?: android.os.Build.MODEL),
+                DcmHolder.engine(ctx).config.value),
+            BrainHolder.askTrust)
 
     override fun saveSettings(s: JavySettings) {
         ctx.getSharedPreferences("javy", Context.MODE_PRIVATE).edit().putString("settings", JavyJson.encodeToString(JavySettings.serializer(), s)).apply()
