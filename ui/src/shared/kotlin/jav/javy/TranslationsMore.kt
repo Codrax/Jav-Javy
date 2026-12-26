@@ -307,6 +307,16 @@ internal val German: Map<String, String> = mapOf(
     "Step-by-step routines Jav runs for you" to "Schritt-für-Schritt-Abläufe, die Jav für dich ausführt",
     "Home" to "Start",
     "Checking…" to "Wird geprüft…",
+    "Shortcuts" to "Tastenkürzel",
+    "Type" to "Tippen",
+    "Clear" to "Entfernen",
+    "Shortcut to talk" to "Kürzel zum Sprechen",
+    "Shortcut to type" to "Kürzel zum Tippen",
+    "Press the keys now. Esc cancels." to "Drück jetzt die Tasten. Esc bricht ab.",
+    "Use it with Ctrl, Alt, Shift or Meta (or an F key)" to "Mit Strg, Alt, Umschalt oder Meta (oder einer F-Taste)",
+    "Your desktop isn't KDE or GNOME: set a shortcut there that runs {0}" to "Dein Desktop ist weder KDE noch GNOME: lege dort ein Kürzel an, das {0} ausführt",
+    "Registered with KDE" to "Bei KDE registriert",
+    "Added to GNOME's keyboard shortcuts" to "Zu den GNOME-Tastenkürzeln hinzugefügt",
 )
 
 internal val Spanish: Map<String, String> = mapOf(
@@ -614,6 +624,16 @@ internal val Spanish: Map<String, String> = mapOf(
     "Step-by-step routines Jav runs for you" to "Rutinas paso a paso que Jav ejecuta por ti",
     "Home" to "Inicio",
     "Checking…" to "Comprobando…",
+    "Shortcuts" to "Atajos",
+    "Type" to "Escribir",
+    "Clear" to "Quitar",
+    "Shortcut to talk" to "Atajo para hablar",
+    "Shortcut to type" to "Atajo para escribir",
+    "Press the keys now. Esc cancels." to "Pulsa las teclas ahora. Esc cancela.",
+    "Use it with Ctrl, Alt, Shift or Meta (or an F key)" to "Úsalo con Ctrl, Alt, Mayús o Meta (o una tecla F)",
+    "Your desktop isn't KDE or GNOME: set a shortcut there that runs {0}" to "Tu escritorio no es KDE ni GNOME: crea allí un atajo que ejecute {0}",
+    "Registered with KDE" to "Registrado en KDE",
+    "Added to GNOME's keyboard shortcuts" to "Añadido a los atajos de GNOME",
 )
 
 internal val French: Map<String, String> = mapOf(
@@ -921,6 +941,16 @@ internal val French: Map<String, String> = mapOf(
     "Step-by-step routines Jav runs for you" to "Des routines pas à pas que Jav lance pour toi",
     "Home" to "Accueil",
     "Checking…" to "Vérification…",
+    "Shortcuts" to "Raccourcis",
+    "Type" to "Écrire",
+    "Clear" to "Effacer",
+    "Shortcut to talk" to "Raccourci pour parler",
+    "Shortcut to type" to "Raccourci pour écrire",
+    "Press the keys now. Esc cancels." to "Appuie sur les touches maintenant. Échap annule.",
+    "Use it with Ctrl, Alt, Shift or Meta (or an F key)" to "Utilise Ctrl, Alt, Maj ou Méta (ou une touche F)",
+    "Your desktop isn't KDE or GNOME: set a shortcut there that runs {0}" to "Ton bureau n'est ni KDE ni GNOME : crée-y un raccourci qui lance {0}",
+    "Registered with KDE" to "Enregistré dans KDE",
+    "Added to GNOME's keyboard shortcuts" to "Ajouté aux raccourcis de GNOME",
 )
 
 internal val Italian: Map<String, String> = mapOf(
@@ -1228,6 +1258,16 @@ internal val Italian: Map<String, String> = mapOf(
     "Step-by-step routines Jav runs for you" to "Routine passo per passo che Jav esegue per te",
     "Home" to "Home",
     "Checking…" to "Verifica…",
+    "Shortcuts" to "Scorciatoie",
+    "Type" to "Scrivi",
+    "Clear" to "Rimuovi",
+    "Shortcut to talk" to "Scorciatoia per parlare",
+    "Shortcut to type" to "Scorciatoia per scrivere",
+    "Press the keys now. Esc cancels." to "Premi i tasti ora. Esc annulla.",
+    "Use it with Ctrl, Alt, Shift or Meta (or an F key)" to "Usala con Ctrl, Alt, Maiusc o Meta (o un tasto F)",
+    "Your desktop isn't KDE or GNOME: set a shortcut there that runs {0}" to "Il tuo desktop non è KDE né GNOME: crea lì una scorciatoia che esegue {0}",
+    "Registered with KDE" to "Registrata in KDE",
+    "Added to GNOME's keyboard shortcuts" to "Aggiunta alle scorciatoie di GNOME",
 )
 
 internal val Portuguese: Map<String, String> = mapOf(
@@ -1535,4 +1575,14 @@ internal val Portuguese: Map<String, String> = mapOf(
     "Step-by-step routines Jav runs for you" to "Rotinas passo a passo que o Jav corre por ti",
     "Home" to "Início",
     "Checking…" to "A verificar…",
+    "Shortcuts" to "Atalhos",
+    "Type" to "Escrever",
+    "Clear" to "Limpar",
+    "Shortcut to talk" to "Atalho para falar",
+    "Shortcut to type" to "Atalho para escrever",
+    "Press the keys now. Esc cancels." to "Carrega nas teclas agora. Esc cancela.",
+    "Use it with Ctrl, Alt, Shift or Meta (or an F key)" to "Usa com Ctrl, Alt, Shift ou Meta (ou uma tecla F)",
+    "Your desktop isn't KDE or GNOME: set a shortcut there that runs {0}" to "O teu ambiente não é KDE nem GNOME: cria lá um atalho que corra {0}",
+    "Registered with KDE" to "Registado no KDE",
+    "Added to GNOME's keyboard shortcuts" to "Adicionado aos atalhos do GNOME",
 )

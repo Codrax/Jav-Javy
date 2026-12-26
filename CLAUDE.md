@@ -161,5 +161,11 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   own device control, delete with a confirm) and an editor (name; steps in order with up / down; "+" adds In words / Device
   action (action typed or picked from every device with capabilities and this Jav's own: calculate, weather, wait…, a device menu whose first entry is "The device I ask on", one box
   per parameter from the brain's ActionHints) / IF … THEN). Saved with workflows.set on the Jav-Workflows server. A run shows each step numbered in the answer card (`Step.label`).
+- Global shortcuts (owner: PC, Settings → Shortcuts, Talk and Type, none by default; `GlobalShortcuts.kt`, `ShortcutsSettings.kt`):
+  KDE = KGlobalAccel over D-Bus (component "javy", setShortcut flags SetPresent|NoAutoloading, presses come back as
+  globalShortcutPressed); GNOME = custom keybindings via gsettings running `javy --wake` / `javy --type` (untested). Type
+  opens the typing box under the popup (`typeRequests`). Start the installed PC Javy from the user's session (app menu,
+  or `systemd-run --user`), not from a tool's shell: started from Claude's shell it got that environment and the type box
+  closed at once.
 - Allow buttons: `SpecialAccess.requestFor` asks for that capability's own permissions; denied twice → app info.
 

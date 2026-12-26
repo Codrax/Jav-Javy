@@ -23,6 +23,9 @@ data class JavySettings(
     /** The app's language (Strings.languages; "" = the system's). Picked in Settings on the phone; the PC follows the
      *  system's (owner's call). */
     val uiLanguage: String = "",
+    /** PC global shortcuts (owner: none by default), KDE's way ("Meta+Shift+J"): open Jav to talk / to type. */
+    val shortcutTalk: String = "",
+    val shortcutType: String = "",
 )
 
 fun JavySettings.typeBoxOn(platformKind: String) = typeBox ?: (platformKind != "android")

@@ -122,6 +122,7 @@ Javy: Jav's voice activation, speech recognition, brain and device control in on
   --mic <name>         capture device (substring)
   --settings           open the settings window (otherwise: only the tray icon and the overlay)
   --wake               start listening (as if the wake word was heard)
+  --type               open the type box
   --say <text>         type something to Jav
   --quit               close the running Javy
 
@@ -264,8 +265,10 @@ fun main(args: Array<String>) {
     val settingsOpen = MutableStateFlow("settings" in opts)
     val settingsAsked = MutableStateFlow(0)
     val aboutOpen = MutableStateFlow(false)
+    var javyRef: Javy? = null
     val platform = object : JavyPlatform {
         override val kind = "desktop"
+        @androidx.compose.runtime.Composable override fun ExtraSettings() { javyRef?.let { ShortcutsSection(it) } }
         override val processors = listOf("auto", "gpu", "cpu")
         override val models = jav.brain.ModelStore(brainModels, "desktop")
         override val brainLinked = linked
@@ -295,6 +298,12 @@ fun main(args: Array<String>) {
         override fun quit() { Thread { Thread.sleep(2500); exitProcess(0) }.start() }
     }
     val javy = Javy(settings, platform, MutableStateFlow(va), MutableStateFlow(vpu), brainFlow, MutableStateFlow(dcm), MutableStateFlow(output))
+    javyRef = javy
+    // Global shortcuts (owner): talk = like the wake word, type = the type box.
+    GlobalShortcuts.onTalk = { javy.wake() }
+    GlobalShortcuts.onType = { typeRequests.value = System.currentTimeMillis() }
+    if ("type" in opts) typeRequests.value = System.currentTimeMillis()
+    Thread { javy.settings.value.let { GlobalShortcuts.apply(it.shortcutTalk, it.shortcutType) } }.apply { isDaemon = true }.start()
     va.start()
     dcm?.start()
     Runtime.getRuntime().addShutdownHook(Thread {
@@ -342,6 +351,7 @@ fun main(args: Array<String>) {
             "quit" in o -> exitProcess(0)
             "say" in o -> javy.send(o.getValue("say"))
             "wake" in o -> javy.wake()
+            "type" in o -> typeRequests.value = System.currentTimeMillis()
             else -> platform.openSettings()
         }
     }
@@ -493,6 +503,9 @@ private fun hideForScreenshots() {
     }
 }
 
+/** Asks the overlay to open the typing box (the Type shortcut, --type). */
+private val typeRequests = MutableStateFlow(0L)
+
 @androidx.compose.runtime.Composable
 private fun Overlay(javy: Javy) {
     val phase by javy.phase.collectAsState()
@@ -513,6 +526,19 @@ private fun Overlay(javy: Javy) {
     LaunchedEffect(wokeAt, newest) { dismissed = false }
     // Where the typing window sits (screen, AWT units), while it's open: the popup can't take the keyboard itself.
     var typeAt by remember { mutableStateOf<java.awt.Rectangle?>(null) }
+    var overlayRef by remember { mutableStateOf<java.awt.Window?>(null) }
+    // The Type shortcut / --type (owner): shows the popup and opens the typing box just under it.
+    val typeReq by typeRequests.collectAsState()
+    LaunchedEffect(typeReq) {
+        if (typeReq == 0L) return@LaunchedEffect
+        lastActive = System.currentTimeMillis(); dismissed = false
+        var w = overlayRef
+        var tries = 0
+        while ((w == null || !w.isShowing) && tries++ < 20) { delay(50); w = overlayRef }
+        val b = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+        typeAt = if (w != null && w.isShowing) java.awt.Rectangle(w.x + 24, w.y + w.height - 4, 392, 56)
+            else java.awt.Rectangle(b.x + b.width - 440 - 16 + 24, b.y + 16 + 24, 392, 56)
+    }
     val visible = (now - lastActive < 9_000 || focused || hovered || typeAt != null) && !hidden && !dismissed
     // Slides and fades in / out (owner: it just appeared); the window stays up until the exit animation is done.
     val shown by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f,
@@ -549,6 +575,7 @@ private fun Overlay(javy: Javy) {
     ) {
         focused = LocalWindowInfo.current.isWindowFocused
         overlayWindow = window
+        overlayRef = window
         val density = LocalDensity.current.density
         Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
             .onSizeChanged { sz -> val h = kotlin.math.ceil(sz.height / density).toInt().coerceAtLeast(40); if (window.height != h) window.setSize(widthDp, h) }
@@ -682,7 +709,7 @@ private fun playPcm(pcm: ShortArray, rate: Int) {
 
 private fun parseArgs(args: Array<String>): Map<String, String> {
     val out = mutableMapOf<String, String>()
-    val flags = setOf("settings", "wake", "quit", "background", "no-dcm", "help")
+    val flags = setOf("settings", "wake", "type", "quit", "background", "no-dcm", "help")
     var i = 0
     while (i < args.size) {
         val k = args[i].removePrefix("--")
