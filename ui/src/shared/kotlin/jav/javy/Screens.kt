@@ -1,5 +1,7 @@
 package jav.javy
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -228,9 +230,12 @@ internal fun Screen(title: String, onBack: (() -> Unit)?, content: @Composable (
 }
 
 @Composable
-fun Section(title: String, content: @Composable () -> Unit) {
+fun Section(title: String, trailing: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            trailing?.invoke()
+        }
         content()
     }
 }
@@ -355,7 +360,22 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
     }
 
     val tick by javy.configTick.collectAsState()
-    brain?.let { b ->
+    // While the brain restarts (Save and reconnect, a new model…) its settings stay where they are, faded and not
+    // tappable, with a spinner by Proxy (owner: the whole section vanished and the page jumped).
+    var lastBrain by remember { mutableStateOf<jav.brain.Supervisor?>(null) }
+    if (brain != null) lastBrain = brain
+    val restarting = brain == null
+    // …and the spinner stays until the proxy link is back (or 20 s: then the red marks say it didn't connect).
+    var reconnecting by remember { mutableStateOf(false) }
+    val jLinked by javy.platform.brainLinked.collectAsState()
+    LaunchedEffect(restarting) { if (restarting) reconnecting = true else if (reconnecting) { kotlinx.coroutines.delay(20_000); reconnecting = false } }
+    LaunchedEffect(jLinked) { if (jLinked == true && !restarting) reconnecting = false }
+    val shown = brain ?: lastBrain
+    shown?.let { b ->
+      val fade by androidx.compose.animation.core.animateFloatAsState(if (restarting) 0.4f else 1f)
+      Column(Modifier.fillMaxWidth().graphicsLayer { alpha = fade }.then(if (restarting) Modifier.pointerInput(Unit) {
+          awaitPointerEventScope { while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() } }
+      } else Modifier), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val cfg = remember(tick, b) { b.config }
         Section("Brain") {
             var processor by remember(cfg) { mutableStateOf(cfg.model.processor) }
@@ -400,7 +420,9 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 javy.saveBrain(cfg.copy(searchEngine = engine, searchUrl = url.trim()), restart = false)
             }
         }
-        Section("Proxy") {
+        Section("Proxy", trailing = {
+            if (restarting || reconnecting) androidx.compose.material3.CircularProgressIndicator(Modifier.size(14.dp), color = Color.White.copy(alpha = 0.8f), strokeWidth = 2.dp)
+        }) {
             var url by remember(cfg) { mutableStateOf(cfg.capUrl) }
             var pw by remember(cfg) { mutableStateOf(cfg.capPassword) }
             var pin by remember(cfg) { mutableStateOf(cfg.capFingerprint) }
@@ -455,6 +477,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 if (cfg.model.offloadJavs.isEmpty() && javs.isNotEmpty()) Text("None picked: any online Jav", color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
             }
         }
+          }
     }
 
     dcm?.let { d ->
