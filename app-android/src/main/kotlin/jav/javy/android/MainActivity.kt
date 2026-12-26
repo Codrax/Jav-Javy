@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
             var ask by remember { mutableStateOf(!prefs.getBoolean("askedAssistant", false) && !AssistantRole.held(this)) }
             BackHandler(enabled = page != Page.HOME) { page = Page.HOME }
             Box(Modifier.fillMaxSize().background(jav.javy.JavyBackground)) {
-                JavyApp(javy, Modifier.fillMaxSize(), page = page, onPage = { page = it })
+                JavyApp(javy, Modifier.fillMaxSize(), page = page, onPage = { page = it }, tabs = true)   // bottom tabs (owner)
             }
             if (ask) JavyTheme {
                 fun done() { prefs.edit().putBoolean("askedAssistant", true).apply(); ask = false }

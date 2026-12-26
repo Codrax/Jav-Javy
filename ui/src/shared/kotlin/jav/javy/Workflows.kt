@@ -113,7 +113,7 @@ private val ServerKinds = setOf("long-term knowledge", "the owner's workflows", 
  * server (Jav-Workflows) through the proxy with workflows.set.
  */
 @Composable
-internal fun WorkflowsScreen(javy: Javy, onBack: () -> Unit) = Screen("Workflows", onBack) {
+internal fun WorkflowsScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Workflows", onBack) {
     val brain by javy.brain.collectAsState()
     val b = brain ?: run { Text(tr("Jav isn't running."), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp); return@Screen }
     val devices by b.devices.collectAsState()

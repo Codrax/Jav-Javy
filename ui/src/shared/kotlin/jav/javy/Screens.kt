@@ -45,6 +45,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -100,25 +107,46 @@ fun JavyTheme(content: @Composable () -> Unit) {
 @Composable
 /** [settingsOnly]: the PC's settings window: Settings with Customize one tap away, no home screen (the overlay is Jav there). */
 fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean? = null, page: Page = Page.HOME, onPage: (Page) -> Unit = {},
-            settingsOnly: Boolean = false, showCertDialog: Boolean = true) {
+            settingsOnly: Boolean = false, showCertDialog: Boolean = true, tabs: Boolean = false) {
     var current by remember(page) { mutableStateOf(page) }
-    var workflowsBack by remember { mutableStateOf(Page.HOME) }   // Workflows opens from Home (phone) or Customize (PC)
-    fun go(p: Page) { if (p == Page.WORKFLOWS) workflowsBack = current; current = p; onPage(p) }
+    var workflowsBack by remember { mutableStateOf(Page.HOME) }   // Workflows opens from Home or Settings
+    fun go(p: Page) { if (p == Page.WORKFLOWS && current != Page.WORKFLOWS) workflowsBack = current; current = p; onPage(p) }
     val settings by javy.settings.collectAsState()
     JavyTheme {
-        Box(modifier.fillMaxSize().background(Bg)) {
-            // Pages pad themselves for the system bars (phone; nothing on the PC): Home draws its gradient under them.
-            if (current == Page.HOME && !settingsOnly) Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) }, { go(Page.WORKFLOWS) })
-            else Box(Modifier.fillMaxSize().safeDrawingPadding()) { when (current) {
-                Page.HOME -> SettingsScreen(javy, null, { go(Page.MODELS) }) { go(Page.CUSTOMIZE) }
-                Page.SETTINGS -> if (settingsOnly) SettingsScreen(javy, null, { go(Page.MODELS) }) { go(Page.CUSTOMIZE) } else SettingsScreen(javy, { go(Page.HOME) }, { go(Page.MODELS) })
-                Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
-                Page.CUSTOMIZE -> CustomizeScreen(javy, { go(Page.WORKFLOWS) }) { go(if (settingsOnly) Page.SETTINGS else Page.HOME) }
-                Page.WORKFLOWS -> WorkflowsScreen(javy) { go(workflowsBack.takeIf { it != Page.WORKFLOWS } ?: Page.HOME) }
-            } }
+        Column(modifier.fillMaxSize().background(Bg)) {
+            // Pages pad themselves for the system bars (phone; nothing on the PC): Home draws its gradient under them. With
+            // tabs (the phone, owner) the bar at the bottom takes the navigation bar's inset.
+            Box(Modifier.weight(1f).fillMaxWidth().then(if (tabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
+                if (current == Page.HOME && !settingsOnly) Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) }, { go(Page.WORKFLOWS) }, icons = !tabs)
+                else Box(Modifier.fillMaxSize().safeDrawingPadding()) { when (current) {
+                    Page.HOME -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }) { go(Page.WORKFLOWS) }
+                    Page.SETTINGS -> when {
+                        settingsOnly -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }) { go(Page.WORKFLOWS) }
+                        tabs -> SettingsScreen(javy, null, { go(Page.MODELS) })
+                        else -> SettingsScreen(javy, { go(Page.HOME) }, { go(Page.MODELS) })
+                    }
+                    Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
+                    Page.CUSTOMIZE -> CustomizeScreen(javy, if (tabs) null else ({ go(if (settingsOnly) Page.SETTINGS else Page.HOME) }))
+                    Page.WORKFLOWS -> WorkflowsScreen(javy, if (tabs) null else ({ go(workflowsBack.takeIf { it != Page.WORKFLOWS } ?: Page.HOME) }))
+                } }
+            }
+            if (tabs) JavyTabs(if (current == Page.MODELS) Page.SETTINGS else current) { go(it) }
         }
         if (showCertDialog) ProxyCertDialog(javy)
         if (showCertDialog) ActionConfirmDialog()
+    }
+}
+
+/** The phone's tabs (owner): Home, Workflows, Customize, Settings. */
+@Composable
+private fun JavyTabs(current: Page, go: (Page) -> Unit) {
+    NavigationBar(containerColor = CardBg) {
+        listOf(Triple(Page.HOME, "Home", Icons.Filled.Home), Triple(Page.WORKFLOWS, "Workflows", Icons.AutoMirrored.Filled.List),
+            Triple(Page.CUSTOMIZE, "Customize", Icons.Filled.Face), Triple(Page.SETTINGS, "Settings", Icons.Filled.Settings)).forEach { (p, label, icon) ->
+            NavigationBarItem(current == p, { go(p) }, { Icon(icon, null) }, label = { Text(tr(label)) },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Color.Black, selectedTextColor = Color.White,
+                    indicatorColor = Color.White, unselectedIconColor = Color.White.copy(alpha = 0.6f), unselectedTextColor = Color.White.copy(alpha = 0.6f)))
+        }
     }
 }
 
@@ -214,7 +242,7 @@ fun ProxyCertWarning(javy: Javy, p: CertPrompt, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomize: () -> Unit, onWorkflows: () -> Unit) {
+private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomize: () -> Unit, onWorkflows: () -> Unit, icons: Boolean = true) {
     val settings by javy.settings.collectAsState()
     val accent = settings.themeColor.asColor()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
@@ -225,10 +253,11 @@ private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomi
                 Text(brain?.config?.name ?: "Jav", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 ListeningPill(javy)
-                // Workflows next to Customize (owner).
-                IconButton(onWorkflows) { Icon(Icons.AutoMirrored.Filled.List, tr("Workflows"), tint = Color.White.copy(alpha = 0.8f)) }
-                IconButton(onCustomize) { Icon(Icons.Filled.Face, tr("Customize"), tint = Color.White.copy(alpha = 0.8f)) }
-                IconButton(onSettings) { Icon(Icons.Filled.Settings, tr("Settings"), tint = Color.White.copy(alpha = 0.8f)) }
+                if (icons) {   // the phone has tabs instead (owner)
+                    IconButton(onCustomize) { Icon(Icons.Filled.Face, tr("Customize"), tint = Color.White.copy(alpha = 0.8f)) }
+                    IconButton(onWorkflows) { Icon(Icons.AutoMirrored.Filled.List, tr("Workflows"), tint = Color.White.copy(alpha = 0.8f)) }
+                    IconButton(onSettings) { Icon(Icons.Filled.Settings, tr("Settings"), tint = Color.White.copy(alpha = 0.8f)) }
+                } else Spacer(Modifier.width(12.dp))
             }
             JavyPanel(javy, blobTop, Modifier.weight(1f).fillMaxWidth().padding(top = if (blobTop) 12.dp else 0.dp), blobSize = 240.dp)
         }
@@ -339,7 +368,8 @@ private fun Choice(options: List<Pair<String, String>>, selected: String, onSele
 }
 
 @Composable
-private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Unit = {}, onCustomize: (() -> Unit)? = null) = Screen("Settings", onBack) {
+private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Unit = {}, onCustomize: (() -> Unit)? = null,
+                           onWorkflows: (() -> Unit)? = null) = Screen("Settings", onBack) {
     val s by javy.settings.collectAsState()
     val vaEngine by javy.va.collectAsState()
     val vpuEngine by javy.vpu.collectAsState()
@@ -352,6 +382,18 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(tr("Customize {0}", brain?.config?.name?.ifBlank { null } ?: "Jav"), color = Color.White, fontSize = 16.sp)
             Text(tr("Look, name, wake words, personality"), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        }
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
+    }
+    // Workflows (owner: a big button like Customize, right under it).
+    if (onWorkflows != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable { onWorkflows() }.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(s.themeColor.asColor().copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.AutoMirrored.Filled.List, null, tint = Color.White, modifier = Modifier.size(24.dp))
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(tr("Workflows"), color = Color.White, fontSize = 16.sp)
+            Text(tr("Step-by-step routines Jav runs for you"), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
         }
         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
     }
@@ -771,7 +813,7 @@ private fun Dropdown(options: List<String>, selected: String, onSelect: (String)
 // ---------------------------------------------------------------------------------------------------- Customize
 
 @Composable
-private fun CustomizeScreen(javy: Javy, onWorkflows: () -> Unit, onBack: () -> Unit) = Screen("Customize", onBack) {
+private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Customize", onBack) {
     val s by javy.settings.collectAsState()
     val brain by javy.brain.collectAsState()
     val vaEngine by javy.va.collectAsState()
@@ -853,11 +895,6 @@ private fun CustomizeScreen(javy: Javy, onWorkflows: () -> Unit, onBack: () -> U
     }
 
     brain?.let { b -> KnowledgeEditor(b) }
-    // Workflows (owner: on the PC under Customize Jav).
-    Section("Workflows") {
-        Text(tr("Named step-by-step routines: \"Jav, run workflow …\"."), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
-        OutlinedButton(onWorkflows) { Text(tr("Edit workflows"), color = Color.White) }
-    }
 }
 
 /** Personality and facts, read from and saved to the knowledge server through the proxy. */

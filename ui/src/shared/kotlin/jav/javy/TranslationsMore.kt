@@ -304,6 +304,8 @@ internal val German: Map<String, String> = mapOf(
     "skip the next step" to "den nächsten Schritt überspringen",
     "the PC is locked" to "der PC ist gesperrt",
     "{0} steps" to "{0} Schritte",
+    "Step-by-step routines Jav runs for you" to "Schritt-für-Schritt-Abläufe, die Jav für dich ausführt",
+    "Home" to "Start",
 )
 
 internal val Spanish: Map<String, String> = mapOf(
@@ -608,6 +610,8 @@ internal val Spanish: Map<String, String> = mapOf(
     "skip the next step" to "salta el siguiente paso",
     "the PC is locked" to "el PC está bloqueado",
     "{0} steps" to "{0} pasos",
+    "Step-by-step routines Jav runs for you" to "Rutinas paso a paso que Jav ejecuta por ti",
+    "Home" to "Inicio",
 )
 
 internal val French: Map<String, String> = mapOf(
@@ -912,6 +916,8 @@ internal val French: Map<String, String> = mapOf(
     "skip the next step" to "passe l'étape suivante",
     "the PC is locked" to "le PC est verrouillé",
     "{0} steps" to "{0} étapes",
+    "Step-by-step routines Jav runs for you" to "Des routines pas à pas que Jav lance pour toi",
+    "Home" to "Accueil",
 )
 
 internal val Italian: Map<String, String> = mapOf(
@@ -1216,6 +1222,8 @@ internal val Italian: Map<String, String> = mapOf(
     "skip the next step" to "salta il passo successivo",
     "the PC is locked" to "il PC è bloccato",
     "{0} steps" to "{0} passi",
+    "Step-by-step routines Jav runs for you" to "Routine passo per passo che Jav esegue per te",
+    "Home" to "Home",
 )
 
 internal val Portuguese: Map<String, String> = mapOf(
@@ -1520,4 +1528,6 @@ internal val Portuguese: Map<String, String> = mapOf(
     "skip the next step" to "salta o passo seguinte",
     "the PC is locked" to "o PC está bloqueado",
     "{0} steps" to "{0} passos",
+    "Step-by-step routines Jav runs for you" to "Rotinas passo a passo que o Jav corre por ti",
+    "Home" to "Início",
 )

@@ -298,4 +298,6 @@ internal val Romanian: Map<String, String> = mapOf(
     "skip the next step" to "sari peste pasul următor",
     "the PC is locked" to "PC-ul e blocat",
     "{0} steps" to "{0} pași",
+    "Step-by-step routines Jav runs for you" to "Rutine pas cu pas pe care Jav le rulează pentru tine",
+    "Home" to "Acasă",
 )
