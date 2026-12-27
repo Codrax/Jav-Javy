@@ -187,7 +187,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - **Linux installer** (owner: "detect PC specs & distro, install all dependencies, compile it, install it for the current user"):
   `installer/install.sh` + `uninstall.sh` + README.txt, packed by `scripts/pack-installer.sh` into
   build/javy-installer-linux.tar.gz. apt / pacman / dnf / zypper (sudo only there; GPU and device-control packages best-effort),
-  any JDK (Gradle provisions 21), repos side by side in ~/.local/share/javy/src (JAVY_REPOS overrides the clone base), models
+  JDK 21 (installed even next to a newer one: Gradle's daemon needs it; without a distro package Gradle downloads it from the
+  URLs in gradle/gradle-daemon-jvm.properties, made by `updateDaemonJvm`), repos side by side in ~/.local/share/javy/src (JAVY_REPOS overrides the clone base), models
   (2B or 4B by RAM), `-Pjav.desktopOnly=true` (every module's settings leave out the Android modules: no SDK / NDK needed),
   then install-linux.sh into ~/.local/share/javy/app (JAVY_MODEL = the installer's pick). Tested on CachyOS from local clones
   (Vulkan build, ~3 min); not on the other distros. `--quit` / uninstall close *any* running Javy of the user (one per user).

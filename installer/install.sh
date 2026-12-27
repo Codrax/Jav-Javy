@@ -109,14 +109,19 @@ echo "(~$(case $MODEL in 4b) echo 3.3 ;; 2b) echo 1.8 ;; *) echo 0.5 ;; esac) GB
 ask "Go on?" || { echo "Nothing done."; exit 0; }
 
 # ------------------------------------------------------------------------------------------------ packages
-# Java: any JDK starts Gradle and has the JNI headers; Gradle then fetches the Java 21 it builds with by itself.
-find_jdk() {
+# Java: Gradle itself and the build both run on Java 21 (gradle/gradle-daemon-jvm.properties, jvmToolchain(21)), so a
+# newer JDK alone isn't enough: the distro's JDK 21 is installed next to it. Where there is no such package, any JDK
+# starts Gradle, which then downloads Java 21 itself.
+find_jdk() {   # find_jdk [major version]: a JDK with the JNI headers (Gradle's own downloads count too)
     local j
-    for j in ${JAVA_HOME:-} /usr/lib/jvm/*21* /usr/lib64/jvm/*21* /usr/lib/jvm/* /usr/lib64/jvm/*; do
-        [ -x "$j/bin/javac" ] && [ -f "$j/include/jni.h" ] && { echo "$j"; return; }
+    for j in "${JAVA_HOME:-}" /usr/lib/jvm/* /usr/lib64/jvm/* "${GRADLE_USER_HOME:-$HOME/.gradle}"/jdks/*; do
+        [ -x "$j/bin/javac" ] && [ -f "$j/include/jni.h" ] || continue
+        [ -z "${1:-}" ] || grep -qE "^JAVA_VERSION=\"$1[.\"]" "$j/release" 2>/dev/null || continue
+        echo "$j"; return
     done
+    return 1
 }
-JDK="$(find_jdk || true)"
+JDK="$(find_jdk 21 || find_jdk || true)"
 JAVA_PKG="" PKGS=() OPT=() VK=()
 case "$FAMILY" in
     debian)
@@ -143,7 +148,7 @@ case "$FAMILY" in
         for g in "${GPUS[@]}"; do case "$g" in amd) VK+=(libvulkan_radeon) ;; intel) VK+=(libvulkan_intel) ;; esac; done
         JAVA_PKG=java-21-openjdk-devel ;;
 esac
-[ -z "$JDK" ] && PKGS+=("$JAVA_PKG")
+if [ -z "$JDK" ] || { [[ "$JAVA_PKG" == *21* ]] && ! find_jdk 21 >/dev/null; }; then PKGS+=("$JAVA_PKG"); fi
 [ "$VULKAN" = 1 ] || VK=()   # the GPU's: tried one at a time, a missing one means a CPU build
 
 installed() {   # the packages of $@ that are missing
@@ -186,7 +191,7 @@ if [ "$DEPS" = 1 ]; then
     fi
 fi
 for t in git curl unzip rsync cmake make; do command -v "$t" >/dev/null || die "$t is missing."; done
-JDK="${JDK:-$(find_jdk || true)}"
+JDK="$(find_jdk 21 || find_jdk || true)"   # again: it may have just been installed
 [ -n "$JDK" ] || die "no JDK found (install JDK 21: $JAVA_PKG)."
 export JAVA_HOME="$JDK"
 command -v c++ >/dev/null || command -v g++ >/dev/null || die "no C++ compiler (g++)."
