@@ -48,11 +48,13 @@ if [ -z "$model" ]; then
     model=llm/Qwen3.5-4B-Q4_K_M.gguf
     [ -e "$jav/Jav-Brain/models/$model" ] || model=llm/Qwen3.5-2B-Q4_K_M.gguf
 fi
-link "$jav/Jav-Brain/models/$model"                             "$d/Jav-Brain/models/$model"
-fam="$(basename "$model" | sed -E 's/-Q[0-9].*//')"
-for mm in "$jav/Jav-Brain/models/$(dirname "$model")/$fam"-mmproj*.gguf; do
-    [ -e "$mm" ] && link "$mm" "$d/Jav-Brain/models/$(dirname "$model")/$(basename "$mm")"
-done
+if [ "$model" != none ]; then   # none = Proxy Offload only, no model on this PC (the installer's choice)
+    link "$jav/Jav-Brain/models/$model"                             "$d/Jav-Brain/models/$model"
+    fam="$(basename "$model" | sed -E 's/-Q[0-9].*//')"
+    for mm in "$jav/Jav-Brain/models/$(dirname "$model")/$fam"-mmproj*.gguf; do
+        [ -e "$mm" ] && link "$mm" "$d/Jav-Brain/models/$(dirname "$model")/$(basename "$mm")"
+    done
+fi
 
 # The app menu: an icon (MicIcon, drawn by Javy itself) and a desktop entry.
 icons="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/512x512/apps"

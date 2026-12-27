@@ -202,3 +202,7 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   device; a tap sets VpuConfig.model, the next sentence loads it). `PageRow` is the row that opens a page.
 - install-linux.sh links every Whisper model in Jav-VPU/models/whisper and copies libjavwhisper / libjavllama from the
   repos' build/native when the built app has none (a `-x :app-desktop:buildNative` build: speech didn't load).
+- Installer brain choice (owner: "maybe I'll use the laptop with the offload feature, and only voice is local"): install.sh
+  asks 4B / 2B / None (suggested by RAM; `--model 2b|4b|none`, `--yes` takes the suggestion). None = no model download, a
+  CPU build unless a GPU one is asked for, `JAVY_MODEL=none` for install-linux.sh, and on a first install brain.json starts
+  with Proxy Offload on.

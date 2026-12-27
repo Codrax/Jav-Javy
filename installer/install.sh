@@ -4,7 +4,7 @@
 # you alone: ~/.local/share/javy, the app menu entry in ~/.local/share/applications, `javy` in ~/.local/bin.
 # Run it again to update. uninstall.sh removes it.
 #
-#   ./install.sh [--yes] [--model 2b|4b] [--cpu] [--no-browser] [--no-deps]
+#   ./install.sh [--yes] [--model 2b|4b|none] [--cpu] [--no-browser] [--no-deps]
 set -euo pipefail
 
 YES=0 MODEL="" CPU_ONLY=0 BROWSER=1 DEPS=1
@@ -18,7 +18,8 @@ while [ $# -gt 0 ]; do
         -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; cat <<'EOF'
 
   --yes          don't ask before going on (sudo still asks for your password when packages are missing)
-  --model 2b|4b  the brain's model (default: 4b with 12 GB of RAM or more, else 2b)
+  --model 2b|4b|none  the brain's model (asked; default: 4b with 12 GB of RAM or more, else 2b). none = no model
+                 here: hearing and the voice stay on this PC, the thinking runs on another Jav (Proxy Offload)
   --cpu          build without Vulkan (no GPU)
   --no-browser   skip the headless Chromium Jav reads hard web pages with (~100 MB)
   --no-deps      don't install packages (you have the build tools already)
@@ -73,24 +74,38 @@ GPU_NAME="$(command -v lspci >/dev/null && lspci 2>/dev/null | grep -Ei 'vga|3d|
 VULKAN=1
 [ "$CPU_ONLY" = 1 ] && VULKAN=0
 [ ${#GPUS[@]} -eq 0 ] && VULKAN=0
-if [ -z "$MODEL" ]; then [ "$RAM_GB" -ge 12 ] && MODEL=4b || MODEL=2b; fi
+# The brain's model (owner: "maybe I'll use the laptop with the offload feature, and only voice is local"): asked unless
+# --model or --yes says it.
+SUGGESTED=2b; [ "$RAM_GB" -ge 12 ] && SUGGESTED=4b
+if [ -z "$MODEL" ] && [ "$YES" = 0 ]; then
+    echo "  Memory: $RAM_GB GB. Which brain model should this PC run?"
+    echo "    1) 4B  (~2.7 GB, better at follow-ups; 12 GB of RAM or more)$([ $SUGGESTED = 4b ] && echo '  [suggested]')"
+    echo "    2) 2B  (~1.3 GB, faster, simpler)$([ $SUGGESTED = 2b ] && echo '  [suggested]')"
+    echo "    3) None: another Jav thinks for this one through your proxy (Proxy Offload); hearing and the voice stay here"
+    read -r -p "  Choose 1, 2 or 3 [$([ $SUGGESTED = 4b ] && echo 1 || echo 2)] " pick </dev/tty || pick=""
+    case "$pick" in 1) MODEL=4b ;; 2) MODEL=2b ;; 3) MODEL=none ;; *) MODEL=$SUGGESTED ;; esac
+fi
+[ -z "$MODEL" ] && MODEL=$SUGGESTED
 case "$MODEL" in
     2b|2B) MODEL_FILE=Qwen3.5-2B-Q4_K_M.gguf MODEL_REPO=Qwen3.5-2B-GGUF ;;
     4b|4B) MODEL_FILE=Qwen3.5-4B-Q4_K_M.gguf MODEL_REPO=Qwen3.5-4B-GGUF ;;
-    *) die "--model is 2b or 4b" ;;
+    none|NONE|offload) MODEL=none MODEL_FILE="" MODEL_REPO="" ;;
+    *) die "--model is 2b, 4b or none" ;;
 esac
+# No model here: speech recognition (base) is quick on the CPU, so no GPU build unless asked for (fewer packages, faster build).
+[ "$MODEL" = none ] && [ "$CPU_ONLY" = 0 ] && VULKAN=0
 
 echo "  System:  $DISTRO (${FAMILY:-unknown family})"
 echo "  CPU:     ${CPU:-?} ($CORES threads, AVX2: $AVX2)"
 echo "  Memory:  $RAM_GB GB"
 echo "  GPU:     ${GPU_NAME:-${GPUS[*]:-none found}}"
 echo "  Build:   $([ "$VULKAN" = 1 ] && echo "Vulkan (GPU) + CPU" || echo "CPU only")"
-echo "  Brain:   $MODEL_FILE"
+echo "  Brain:   $([ "$MODEL" = none ] && echo "none here: Proxy Offload to another Jav" || echo "$MODEL_FILE")"
 echo "  Into:    $JAVY_HOME  (menu entry in $DATA/applications, command in $BIN)"
 [ "$AVX2" = no ] && echo "  Note: no AVX2 on this CPU: the brain will be slow without a GPU."
 echo
 echo "Downloads: the Jav repos + llama.cpp and whisper.cpp sources, the build tools Gradle fetches, and the models"
-echo "(~$([ "$MODEL" = 4b ] && echo 3.3 || echo 1.8) GB in all). The build takes 5–20 minutes."
+echo "(~$(case $MODEL in 4b) echo 3.3 ;; 2b) echo 1.8 ;; *) echo 0.5 ;; esac) GB in all). The build takes 5–20 minutes."
 ask "Go on?" || { echo "Nothing done."; exit 0; }
 
 # ------------------------------------------------------------------------------------------------ packages
@@ -203,7 +218,7 @@ fetch() {   # fetch <url> <dest>: skipped when it's there, resumable
 HF=https://huggingface.co
 fetch "$HF/ggerganov/whisper.cpp/resolve/main/ggml-base.en-q8_0.bin" "$SRC/Jav-VPU/models/whisper/ggml-base.en-q8_0.bin"
 fetch "$HF/ggerganov/whisper.cpp/resolve/main/ggml-base-q8_0.bin"    "$SRC/Jav-VPU/models/whisper/ggml-base-q8_0.bin"
-fetch "$HF/unsloth/$MODEL_REPO/resolve/main/$MODEL_FILE"             "$SRC/Jav-Brain/models/llm/$MODEL_FILE"
+[ "$MODEL" = none ] || fetch "$HF/unsloth/$MODEL_REPO/resolve/main/$MODEL_FILE" "$SRC/Jav-Brain/models/llm/$MODEL_FILE"
 SH=https://github.com/k2-fsa/sherpa-onnx/releases/download SV=1.13.8
 fetch "$SH/v$SV/sherpa-onnx-jvm-$SV.jar"                  "$SRC/Jav-Output/libs/sherpa-onnx-jvm-$SV.jar"
 fetch "$SH/v$SV/sherpa-onnx-native-lib-linux-x64-$SV.jar" "$SRC/Jav-Output/libs/sherpa-onnx-native-lib-linux-x64-$SV.jar"
@@ -230,7 +245,12 @@ if [ -x "$APP/bin/javy" ]; then   # an update: close the running Javy first
     "$APP/bin/javy" --quit >/dev/null 2>&1 || true
     for _ in $(seq 30); do pgrep -f "$APP/" >/dev/null || break; sleep 1; done
 fi
-JAVY_MODEL="llm/$MODEL_FILE" "$SRC/Jav-Javy/scripts/install-linux.sh" "$APP" "$BUILT"
+JAVY_MODEL="$([ "$MODEL" = none ] && echo none || echo "llm/$MODEL_FILE")" "$SRC/Jav-Javy/scripts/install-linux.sh" "$APP" "$BUILT"
+# No model: the brain starts in Proxy Offload (only on a first install; an existing setup keeps its settings).
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/javy"
+if [ "$MODEL" = none ] && [ ! -f "$CONF/brain.json" ]; then
+    mkdir -p "$CONF"; echo '{"model": {"offload": "on"}}' > "$CONF/brain.json"
+fi
 mkdir -p "$BIN"; ln -sfn "$APP/bin/javy" "$BIN/javy"
 
 bold ""
@@ -238,4 +258,5 @@ bold "Javy is installed."
 echo "  Start it from your app menu (Javy), or run: javy --settings"
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "  ($BIN isn't on your PATH: the menu entry works anyway.)" ;; esac
 echo "  Say \"Jav\" to talk to it. Settings → Proxy links it to your other devices."
+[ "$MODEL" = none ] && echo "  No model here: link it to your proxy (Settings → Proxy); another Jav does the thinking (Proxy Offload)."
 echo "  Update: run this installer again. Remove: uninstall.sh"
