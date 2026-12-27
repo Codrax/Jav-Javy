@@ -186,9 +186,9 @@ fun JavyPanel(
                     onDragStart = { acc = 0f },
                     onDragEnd = {
                         val done = acc * toward >= away
-                        dragScope.launch { if (done) onSwipeAway() else pull.animateTo(0f, androidx.compose.animation.core.spring()) }
+                        dragScope.launch { if (done) onSwipeAway() else pull.animateTo(0f, SafeTween()) }
                     },
-                    onDragCancel = { dragScope.launch { pull.animateTo(0f) } },
+                    onDragCancel = { dragScope.launch { pull.animateTo(0f, SafeTween()) } },
                 ) { change, dy ->
                     change.consume()
                     acc += dy
@@ -221,7 +221,7 @@ fun JavyPanel(
             contentAlignment = Alignment.Center) { blobItself() }
     }
     val heard = @Composable {
-        AnimatedVisibility(said != null, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(said != null, enter = fadeIn(SafeTween()), exit = fadeOut(SafeTween())) {
           run {
             Text(said.orEmpty(), color = textColor.copy(alpha = if (liveText != null) 0.75f else 0.95f), fontSize = 19.sp,
                 fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 25.sp, style = legible,
@@ -235,8 +235,9 @@ fun JavyPanel(
         val idleNow = if (onlyRecent) !(turn != null && recent)
             else wokeAt == shownSince && phase != Phase.LISTENING && phase != Phase.THINKING && !(turn != null && recent) && said == null
         if (idleCard != null && idleNow) idleCard()
-        AnimatedVisibility(turn != null && recent, enter = fadeIn() + slideInVertically { if (blobTop) -it / 4 else it / 4 },
-            exit = fadeOut() + slideOutVertically()) {
+        // Tweens, not the default springs (the PC popup died: "AnimationVector cannot contain a NaN", the card sliding out).
+        AnimatedVisibility(turn != null && recent, enter = fadeIn(SafeTween()) + slideInVertically(SafeTween()) { if (blobTop) -it / 4 else it / 4 },
+            exit = fadeOut(SafeTween()) + slideOutVertically(SafeTween())) {
             turn?.let { t ->
                 val brain by javy.brain.collectAsState()
                 val jobs by javy.jobs.collectAsState()
@@ -261,7 +262,7 @@ fun JavyPanel(
         if (text != null) last = text
         AnimatedVisibility(text != null, enter = fadeIn(SafeTween()) + androidx.compose.animation.expandVertically(SafeTween()), exit = fadeOut(SafeTween()) + androidx.compose.animation.shrinkVertically(SafeTween())) {
             run {
-                androidx.compose.animation.AnimatedContent(last, transitionSpec = { fadeIn() togetherWith fadeOut() }) { t ->
+                androidx.compose.animation.AnimatedContent(last, transitionSpec = { fadeIn(SafeTween()) togetherWith fadeOut(SafeTween()) }) { t ->
                     Text(t, color = textColor.copy(alpha = if (floating) 0.9f else 0.55f), fontSize = 14.sp, textAlign = TextAlign.Center, style = legible, modifier = Modifier.fillMaxWidth())
                 }
             }

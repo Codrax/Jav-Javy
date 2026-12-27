@@ -137,7 +137,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   keeps both in step, synced when an activity starts); PC: the system's language. Section / SwitchRow / Choice / Screen titles translate themselves.
 - Unload now (Settings → Free memory when idle, and the PC tray): `Javy.unloadNow()` frees the brain's model and Whisper.
 - PC popup animations are tweens, never springs (`SafeTween`): the popup resizes its window mid-frame and Compose Desktop
-  then handed a spring an earlier frame time → "AnimationVector cannot contain a NaN", the popup died.
+  then handed a spring an earlier frame time → "AnimationVector cannot contain a NaN", the popup died. All of them, the answer
+  card's slide and the blob's drag-back too (the card's default slideOutVertically spring killed it again, 2026-12-28).
 - Suggestion pills (owner): under a finished answer, the last thing in the card's scroll (outside it they got squashed on the phone): links
   with a link icon (site address, or a found file / folder opened on its device), then short replies that send themselves
   as typed input (`Javy.useSuggestion`). Copy (copy icon, "Copied" after a tap) and Save as file (`JavyPlatform.saveTextFile`: PC
