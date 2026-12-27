@@ -572,7 +572,10 @@ private fun Overlay(javy: Javy) {
     }
     // Unsent text in the type box keeps it up (owner); Esc / a blank tap still close it.
     val draft by javy.draft.collectAsState()
-    val visible = (now - lastActive < 9_000 || focused || hovered || typeAt != null || draft.isNotBlank()) && !hidden && !dismissed
+    // Typing in it keeps it up (owner: "still animates away even if I have the text input box focused").
+    val typing by javy.typing.collectAsState()
+    val lastTyped by javy.lastTyped.collectAsState()
+    val visible = (now - lastActive < 9_000 || focused || hovered || typeAt != null || typing || now - lastTyped < 20_000 || draft.isNotBlank()) && !hidden && !dismissed
     // Slides and fades in / out (owner: it just appeared); the window stays up until the exit animation is done.
     val shown by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f,
         if (visible) androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing) else androidx.compose.animation.core.tween(180))

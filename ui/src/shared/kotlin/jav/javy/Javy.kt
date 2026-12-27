@@ -209,6 +209,8 @@ class Javy(
     val draft = MutableStateFlow("")
     /** The type box has the keyboard: Jav's screens don't close by themselves meanwhile (owner). */
     val typing = MutableStateFlow(false)
+    /** When a key was last typed in the type box (owner: the overlay went away while typing in it). */
+    val lastTyped = MutableStateFlow(0L)
 
     /** Jav is listening, thinking, answering or speaking: what a second press of the Talk shortcut cancels. */
     val busy: Boolean get() = phase.value == Phase.LISTENING || phase.value == Phase.THINKING ||

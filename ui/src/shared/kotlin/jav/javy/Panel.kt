@@ -59,6 +59,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.focus.onFocusChanged
@@ -523,7 +524,8 @@ fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier, floatin
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (text.isEmpty()) Text(tr("Type…"), color = fg.copy(alpha = 0.45f), fontSize = 16.sp)
             else if (typeElsewhere != null) Text(text, color = fg, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (typeElsewhere == null) BasicTextField(text, { javy.draft.value = it }, singleLine = true, textStyle = TextStyle(color = fg, fontSize = 16.sp),
+            if (typeElsewhere == null) DisposableEffect(Unit) { onDispose { javy.typing.value = false } }
+            if (typeElsewhere == null) BasicTextField(text, { javy.draft.value = it; javy.lastTyped.value = System.currentTimeMillis() }, singleLine = true, textStyle = TextStyle(color = fg, fontSize = 16.sp),
                 cursorBrush = SolidColor(fg), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth().focusRequester(focus)
                     .onFocusChanged { javy.typing.value = it.isFocused })

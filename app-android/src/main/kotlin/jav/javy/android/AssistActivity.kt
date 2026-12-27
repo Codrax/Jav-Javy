@@ -116,7 +116,8 @@ class AssistActivity : ComponentActivity() {
             // Close ~8 s after Jav is done and no longer listening; never while you type or have unsent text (owner).
             val typing by javy.typing.collectAsState()
             val draft by javy.draft.collectAsState()
-            LaunchedEffect(phase, turns, typing, draft.isNotBlank()) {
+            val lastTyped by javy.lastTyped.collectAsState()
+            LaunchedEffect(phase, turns, typing, draft.isNotBlank(), lastTyped) {   // each key starts the 8 s again
                 val busy = phase == Phase.LISTENING || phase == Phase.THINKING || turns.shown().firstOrNull()?.finished == false ||
                     typing || draft.isNotBlank()
                 if (!busy) { delay(8_000); close(byOwner = false) }
