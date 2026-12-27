@@ -306,6 +306,7 @@ internal val Romanian: Map<String, String> = mapOf(
     "the PC is locked" to "PC-ul e blocat",
     "{0} steps" to "{0} pași",
     "Step-by-step routines Jav runs for you" to "Rutine pas cu pas pe care Jav le rulează pentru tine",
+    "Clear the conversation after" to "Șterge conversația după",
     "What Jav can do" to "Ce poate face Jav",
     "Everything Jav can do here, with things to say" to "Tot ce poate face Jav aici, cu exemple de spus",
     "Tap a feature for things to say. Tap one to try it." to "Atinge o funcție pentru exemple. Atinge unul ca să-l încerci.",

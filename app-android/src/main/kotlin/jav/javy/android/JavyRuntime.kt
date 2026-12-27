@@ -116,6 +116,7 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
     override val home: java.io.File get() = android.os.Environment.getExternalStorageDirectory()
     override val voiceNotesDir: java.io.File get() = java.io.File(home, "Recordings/Voice Notes")
     override fun decodeAudio(f: java.io.File): FloatArray? = AudioDecode.decode(f)
+    override fun encodeAudio(wav: java.io.File): java.io.File? = AudioEncode.m4a(wav)
     override val voiceNotices: jav.javy.VoiceNoteNotices by lazy { VoiceNoteNotifications(ctx) }
 
     override fun saveVa(c: VaConfig) = VaHolder.saveConfig(ctx, c)

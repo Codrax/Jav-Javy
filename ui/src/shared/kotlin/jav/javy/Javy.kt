@@ -80,6 +80,8 @@ interface JavyPlatform {
     val voiceNotesDir: java.io.File get() = java.io.File(home, "Documents/Voice Notes")
     /** Audio that isn't plain WAV (mp3, m4a, ogg…) → 16 kHz mono; null = can't on this device. */
     fun decodeAudio(f: java.io.File): FloatArray? = null
+    /** A finished voice note (16 kHz mono WAV) → a smaller file beside it (owner: "m4a or at least mp3"); null = keep the WAV. */
+    fun encodeAudio(wav: java.io.File): java.io.File? = null
     /** The recording / transcription notifications. */
     val voiceNotices: VoiceNoteNotices? get() = null
 }
@@ -156,7 +158,7 @@ class Javy(
     @Volatile private var listenOnce = false
 
     /** Voice notes and transcriptions (owner), reached by the brain through this device's `voice` capability. */
-    val voiceNotes = VoiceNotes(platform.home, { platform.voiceNotesDir }, { va.value }, { vpu.value }, platform::decodeAudio)
+    val voiceNotes = VoiceNotes(platform.home, { platform.voiceNotesDir }, { va.value }, { vpu.value }, platform::decodeAudio, platform::encodeAudio)
         .also { it.notices = platform.voiceNotices; VoiceNotesHub.notes = it }
         .also { scope.launch { kotlinx.coroutines.delay(500); runCatching { dcm.value?.capabilitiesChanged() } } }   // voice notes are ready: announced
 

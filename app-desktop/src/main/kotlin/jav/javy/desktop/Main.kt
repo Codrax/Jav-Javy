@@ -279,6 +279,20 @@ fun main(args: Array<String>) {
             if (p.waitFor() != 0 || b.size < 2) null
             else { val bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN); FloatArray(b.size / 2) { bb.getShort(it * 2) / 32768f } }
         }.getOrNull()
+        // m4a (AAC) through ffmpeg, else mp3; no ffmpeg = the WAV stays.
+        override fun encodeAudio(wav: File): File? {
+            for ((ext, codec) in listOf("m4a" to listOf("-c:a", "aac", "-b:a", "64k"), "mp3" to listOf("-c:a", "libmp3lame", "-b:a", "64k"))) {
+                val out = File(wav.parentFile, wav.nameWithoutExtension + "." + ext).takeUnless { it.exists() } ?: continue
+                val ok = runCatching {
+                    val p = ProcessBuilder(listOf("ffmpeg", "-v", "quiet", "-nostdin", "-i", wav.path) + codec + out.path)
+                        .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+                    p.waitFor(120, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() == 0
+                }.getOrDefault(false)
+                if (ok && out.length() > 0) return out
+                out.delete()
+            }
+            return null
+        }
         @androidx.compose.runtime.Composable override fun ExtraSettings() { javyRef?.let { ShortcutsSection(it) } }
         override val processors = listOf("auto", "gpu", "cpu")
         override val models = jav.brain.ModelStore(brainModels, "desktop")

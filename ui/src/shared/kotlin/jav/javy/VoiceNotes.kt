@@ -61,6 +61,8 @@ class VoiceNotes(
     private val vpu: () -> VpuEngine?,
     /** Audio files that aren't plain WAV (mp3, m4a, ogg…) → 16 kHz mono; null = can't. */
     private val decodeOther: (File) -> FloatArray? = { null },
+    /** The WAV → m4a / mp3 beside it (deleted after); null = the WAV stays. */
+    private val encode: (File) -> File? = { null },
 ) {
     @Volatile var notices: VoiceNoteNotices? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -90,7 +92,8 @@ class VoiceNotes(
         if (!dir.isDirectory && !dir.mkdirs()) throw ActionException("can't make the folder ${dir.path}")
         val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH-mm"))
         var f = File(dir, "Voice note $stamp.wav"); var n = 2
-        while (f.exists()) f = File(dir, "Voice note $stamp (${n++}).wav")
+        fun taken(w: File) = listOf("wav", "m4a", "mp3").any { File(dir, w.nameWithoutExtension + "." + it).exists() }
+        while (taken(f)) f = File(dir, "Voice note $stamp (${n++}).wav")
         val raf = try { RandomAccessFile(f, "rw").also { it.setLength(0); it.write(ByteArray(44)) } }
             catch (e: Exception) { throw ActionException("can't write ${f.path}: ${e.message}") }
         out = raf; bytes = 0
@@ -138,10 +141,14 @@ class VoiceNotes(
         val r = _recording.value ?: throw ActionException("not recording")
         finish()
         val secs = seconds()
-        lastNote = r.path
+        // Recorded as WAV (no encoder while the mic runs), kept as m4a (or mp3) when this device can (owner).
+        val wav = File(r.path)
+        val kept = runCatching { encode(wav) }.getOrNull()?.takeIf { it.isFile && it.length() > 0 }
+            ?.also { wav.delete() }?.path ?: r.path
+        lastNote = kept
         _recording.value = null
-        runCatching { notices?.recording(null, r.path) }
-        return r.path to secs
+        runCatching { notices?.recording(null, kept) }
+        return kept to secs
     }
 
     private fun finish() {

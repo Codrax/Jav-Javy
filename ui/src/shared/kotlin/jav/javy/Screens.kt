@@ -571,6 +571,14 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
                 javy.saveBrain(cfg.copy(maxSteps = v.toInt()), restart = false)
             }
         }
+        // Owner: "after a long while the context should be cleared … 10m, 30m, 1h, 2h, 5h, …": nothing said that long → a fresh
+        // conversation (remembered facts stay).
+        Section("Clear the conversation after") {
+            val forget = listOf("0" to "Never", "10" to "10 min", "30" to "30 min", "60" to "1 hour", "120" to "2 hours", "300" to "5 hours", "1440" to "1 day")
+            Dropdown(forget.map { it.first }, cfg.forgetAfterMin.toString(), { v -> tr(forget.firstOrNull { it.first == v }?.second ?: "$v min") }) { v ->
+                javy.saveBrain(cfg.copy(forgetAfterMin = v.toInt()), restart = false)
+            }
+        }
         Section("Free memory when idle") {
             // Speech recognition and the brain's model are freed after this long unused; the wake word keeps listening
             // and the next request loads them again (a few seconds). Owner's option, for RAM / battery.

@@ -226,3 +226,7 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   `Abilities.kt` (`ABILITIES`, `AbilitiesScreen`, Page.ABILITIES), a big row under Workflows in Settings (PC and phone). Cards
   open to English example prompts (that's what Jav hears); a tap sends it as typed input and goes home (the PC popup shows it).
   A feature whose actions (`needs`) no linked device or this Jav has is listed under "Not set up here".
+- Voice notes as **m4a** (owner: "why are the voice notes wav, try to use m4a or at least mp3"): recorded as WAV (written straight
+  from the mic stream), converted at stop by `JavyPlatform.encodeAudio` (PC: ffmpeg AAC 64k, else libmp3lame; phone: MediaCodec AAC
+  48k + MediaMuxer, `AudioEncode`), the WAV deleted; no encoder = the WAV stays. Transcribing reads either.
+- Settings → **Clear the conversation after** (owner): Never / 10 min / 30 min / 1 h / 2 h / 5 h / 1 day (the brain's `forgetAfterMin`).

@@ -115,3 +115,64 @@ object AudioDecode {
         } finally { ex.release() }
     }.getOrNull()
 }
+
+/** A voice note's WAV (16 kHz mono 16-bit) → AAC in an .m4a beside it (owner: "m4a or at least mp3"); null = keep the WAV. */
+object AudioEncode {
+    fun m4a(wav: java.io.File): java.io.File? {
+        val out = java.io.File(wav.parentFile, wav.nameWithoutExtension + ".m4a").takeUnless { it.exists() } ?: return null
+        var codec: android.media.MediaCodec? = null
+        var muxer: android.media.MediaMuxer? = null
+        val made = try {
+            val rate = 16_000
+            val fmt = android.media.MediaFormat.createAudioFormat(android.media.MediaFormat.MIMETYPE_AUDIO_AAC, rate, 1).apply {
+                setInteger(android.media.MediaFormat.KEY_AAC_PROFILE, android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                setInteger(android.media.MediaFormat.KEY_BIT_RATE, 48_000)
+                setInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE, 16_384)
+            }
+            val c = android.media.MediaCodec.createEncoderByType(android.media.MediaFormat.MIMETYPE_AUDIO_AAC).also { codec = it }
+            c.configure(fmt, null, null, android.media.MediaCodec.CONFIGURE_FLAG_ENCODE); c.start()
+            val m = android.media.MediaMuxer(out.path, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4).also { muxer = it }
+            var track = -1
+            val input = java.io.BufferedInputStream(java.io.FileInputStream(wav))
+            input.use { ins ->
+                var skip = 44L; while (skip > 0) { val k = ins.skip(skip); if (k <= 0) break; skip -= k }
+                val info = android.media.MediaCodec.BufferInfo()
+                var samples = 0L
+                var inputDone = false
+                var done = false
+                val chunk = ByteArray(8192)
+                while (!done) {
+                    if (!inputDone) {
+                        val i = c.dequeueInputBuffer(10_000)
+                        if (i >= 0) {
+                            val buf = c.getInputBuffer(i)!!; buf.clear()
+                            val n = ins.read(chunk, 0, minOf(chunk.size, buf.remaining()))
+                            val t = samples * 1_000_000L / rate
+                            if (n <= 0) { c.queueInputBuffer(i, 0, 0, t, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
+                            else { buf.put(chunk, 0, n); c.queueInputBuffer(i, 0, n, t, 0); samples += n / 2 }
+                        }
+                    }
+                    when (val o = c.dequeueOutputBuffer(info, 10_000)) {
+                        android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> { track = m.addTrack(c.outputFormat); m.start() }
+                        android.media.MediaCodec.INFO_TRY_AGAIN_LATER -> {}
+                        else -> if (o >= 0) {
+                            val buf = c.getOutputBuffer(o)!!
+                            if (info.flags and android.media.MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
+                            if (info.size > 0 && track >= 0) { buf.position(info.offset); buf.limit(info.offset + info.size); m.writeSampleData(track, buf, info) }
+                            c.releaseOutputBuffer(o, false)
+                            if (info.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) done = true
+                        }
+                    }
+                }
+            }
+            if (track < 0) null else out
+        } catch (e: Exception) {
+            android.util.Log.w("Javy", "voice note m4a: ${e.message}"); null
+        } finally {
+            runCatching { codec?.stop() }; runCatching { codec?.release() }
+            runCatching { muxer?.stop() }; runCatching { muxer?.release() }
+        }
+        if (made == null) out.delete()
+        return made
+    }
+}
