@@ -126,7 +126,7 @@ Javy: Jav's voice activation, speech recognition, brain and device control in on
   --say <text>         type something to Jav
   --quit               close the running Javy
 
-Only one Javy runs: starting it again hands these options to the running one (no option = open its settings).
+Only one Javy runs: starting it again hands these options to the running one (no option = start listening, as --wake).
   --no-dcm             don't run device control here (e.g. the standalone one is running)
 """
 
@@ -389,7 +389,9 @@ fun main(args: Array<String>) {
             "say" in o -> javy.send(o.getValue("say"))
             "wake" in o -> javy.wake()
             "type" in o -> typeRequests.value = System.currentTimeMillis()
-            else -> platform.openSettings()
+            "settings" in o -> platform.openSettings()
+            // Opened again (owner: the menu entry, `javy` with no option): Jav starts listening, as --wake.
+            else -> javy.wake()
         }
     }
 

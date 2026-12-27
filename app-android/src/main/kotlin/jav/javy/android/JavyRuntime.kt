@@ -63,6 +63,8 @@ object JavyRuntime {
     fun get(context: Context): Javy {
         javy?.let { return it }
         val ctx = context.applicationContext
+        // Javy's own device-control capabilities, before the engine is made (MainActivity can get here before the service).
+        DcmHolder.extraCapabilities = { listOf(jav.javy.VoiceCapability()) }
         // Search pictures: decoded with BitmapFactory, opened from the cache folder in the image viewer (FileProvider).
         jav.javy.Pictures.decode = { b -> android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() }
         jav.javy.Pictures.dir = java.io.File(ctx.cacheDir, "pictures").also { it.mkdirs() }

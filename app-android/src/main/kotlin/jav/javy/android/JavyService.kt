@@ -34,6 +34,7 @@ class JavyService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        DcmHolder.extraCapabilities = { listOf(jav.javy.VoiceCapability()) }   // before anything makes the device control engine
         AssistActivity.hideForScreenshots()
         val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or (if (mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
@@ -50,7 +51,6 @@ class JavyService : Service() {
         BrainHolder.start(this)
         if (mic) VaHolder.start(this)
         DcmHolder.onAction = { refresh(it) }
-        DcmHolder.extraCapabilities = { listOf(jav.javy.VoiceCapability()) }
         DcmHolder.engine(applicationContext).confirm = jav.javy.ActionConfirm::ask   // "ask" actions: a popup in Javy (before linking)
         DcmHolder.startLinked(this)
         jav.javy.ActionConfirm.onPrompt = { r -> confirmNotification(this, r.text.lines().first()) }

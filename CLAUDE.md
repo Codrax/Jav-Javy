@@ -41,7 +41,7 @@ app-desktop/   One process with all four modules, no main window (owner's call).
                The tray is a native StatusNotifierItem + dbusmenu over D-Bus (SniTray.kt, dbus-java): AWT's XEmbed tray
                only reaches KDE through xembedsniproxy (white background, menu never opens). AWT tray on Windows.
                One Javy per user (SingleInstance.kt, a Unix socket in XDG_RUNTIME_DIR): a second start hands over its
-               options (--settings, --wake, --say, --quit; none = open settings) and exits.
+               options (--settings, --wake, --say, --quit; none = start listening, owner) and exits. The menu entry runs plain `javy`.
 ```
 
 ## Commands
@@ -221,3 +221,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   (`JavyPlatform.voiceNotices`): PC `VoiceNoteNotes` (notify-send, Stop button via --wait, a progress one per transcription), phone
   `VoiceNoteNotifications` (chronometer + Stop → JavyService ACTION_STOP_RECORDING, progress). Other Javs reach it through the proxy
   like any device action.
+- **What Jav can do** (owner: "a page showing all local capabilities of javy, like the big buttons … on the phone too … an icon, a
+  title … a description … a minimized panel … example prompts … when you click one it goes to the home screen and runs it"):
+  `Abilities.kt` (`ABILITIES`, `AbilitiesScreen`, Page.ABILITIES), a big row under Workflows in Settings (PC and phone). Cards
+  open to English example prompts (that's what Jav hears); a tap sends it as typed input and goes home (the PC popup shows it).
+  A feature whose actions (`needs`) no linked device or this Jav has is listed under "Not set up here".

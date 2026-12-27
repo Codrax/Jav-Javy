@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
@@ -95,7 +96,7 @@ val JavyBackground = Color(0xFF0B0B10)
 private val Bg = JavyBackground
 internal val CardBg = Color(0xFF17171F)
 
-enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, IMAGE_MODELS, SPEECH_MODELS, WORKFLOWS, LOGS }
+enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, IMAGE_MODELS, SPEECH_MODELS, WORKFLOWS, LOGS, ABILITIES }
 
 /** The dark theme every Javy screen uses. */
 @Composable
@@ -131,12 +132,14 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
             })) {
                 if (current == Page.HOME && !settingsOnly) Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) }, toWorkflows, icons = !tabs)
                 else Box(Modifier.fillMaxSize().safeDrawingPadding()) { when (current) {
-                    Page.HOME -> SettingsScreen(javy, null, { p -> go(p) }, { go(Page.CUSTOMIZE) }, toWorkflows) { go(Page.LOGS) }
+                    Page.HOME -> SettingsScreen(javy, null, { p -> go(p) }, { go(Page.CUSTOMIZE) }, toWorkflows, { go(Page.ABILITIES) }) { go(Page.LOGS) }
                     Page.SETTINGS -> when {
-                        settingsOnly -> SettingsScreen(javy, null, { p -> go(p) }, { go(Page.CUSTOMIZE) }, toWorkflows) { go(Page.LOGS) }
-                        tabs -> SettingsScreen(javy, null, { p -> go(p) }) { go(Page.LOGS) }
-                        else -> SettingsScreen(javy, { go(Page.HOME) }, { p -> go(p) }) { go(Page.LOGS) }
+                        settingsOnly -> SettingsScreen(javy, null, { p -> go(p) }, { go(Page.CUSTOMIZE) }, toWorkflows, { go(Page.ABILITIES) }) { go(Page.LOGS) }
+                        tabs -> SettingsScreen(javy, null, { p -> go(p) }, onAbilities = { go(Page.ABILITIES) }) { go(Page.LOGS) }
+                        else -> SettingsScreen(javy, { go(Page.HOME) }, { p -> go(p) }, onAbilities = { go(Page.ABILITIES) }) { go(Page.LOGS) }
                     }
+                    // A tapped example runs as typed input; the phone goes home to show it, the PC's popup shows it (owner).
+                    Page.ABILITIES -> AbilitiesScreen(javy, { go(Page.SETTINGS) }) { e -> javy.send(e); go(if (settingsOnly) Page.SETTINGS else Page.HOME) }
                     Page.LOGS -> LogsScreen(javy) { go(Page.SETTINGS) }
                     Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it, image = false) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
                     Page.IMAGE_MODELS -> javy.platform.models?.let { ModelsScreen(javy, it, image = true) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
@@ -147,7 +150,7 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
                 } }
             }
         }
-        val tab = if (current in setOf(Page.MODELS, Page.IMAGE_MODELS, Page.SPEECH_MODELS, Page.LOGS)) Page.SETTINGS else current
+        val tab = if (current in setOf(Page.MODELS, Page.IMAGE_MODELS, Page.SPEECH_MODELS, Page.LOGS, Page.ABILITIES)) Page.SETTINGS else current
         if (rail) Row(Modifier.fillMaxSize()) { JavyRail(tabList, tab) { go(it) }; Pages(Modifier.weight(1f).fillMaxHeight()) }
         else Column(Modifier.fillMaxSize()) {
             Pages(Modifier.weight(1f).fillMaxWidth())
@@ -416,7 +419,7 @@ internal fun Choice(options: List<Pair<String, String>>, selected: String, onSel
 
 @Composable
 private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -> Unit = {}, onCustomize: (() -> Unit)? = null,
-                           onWorkflows: (() -> Unit)? = null, onLogs: () -> Unit = {}) = Screen("Settings", onBack) {
+                           onWorkflows: (() -> Unit)? = null, onAbilities: (() -> Unit)? = null, onLogs: () -> Unit = {}) = Screen("Settings", onBack) {
     val s by javy.settings.collectAsState()
     val vaEngine by javy.va.collectAsState()
     val vpuEngine by javy.vpu.collectAsState()
@@ -441,6 +444,18 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(tr("Workflows"), color = Color.White, fontSize = 16.sp)
             Text(tr("Step-by-step routines Jav runs for you"), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        }
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
+    }
+    // What Jav can do (owner: another big button, on the phone too).
+    if (onAbilities != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable { onAbilities() }.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(s.themeColor.asColor().copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Star, null, tint = Color.White, modifier = Modifier.size(24.dp))
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(tr("What Jav can do"), color = Color.White, fontSize = 16.sp)
+            Text(tr("Everything Jav can do here, with things to say"), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
         }
         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
     }

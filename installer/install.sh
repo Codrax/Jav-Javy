@@ -260,7 +260,7 @@ mkdir -p "$BIN"; ln -sfn "$APP/bin/javy" "$BIN/javy"   # install-linux.sh links 
 
 bold ""
 bold "Javy is installed."
-echo "  Start it from your app menu (Javy), or run: javy --settings"
+echo "  Start it from your app menu (Javy), or run: javy (javy --settings opens the settings)"
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "  ($BIN isn't on your PATH: the menu entry works anyway.)" ;; esac
 echo "  Say \"Jav\" to talk to it. Settings → Proxy links it to your other devices."
 [ "$MODEL" = none ] && echo "  No model here: link it to your proxy (Settings → Proxy); another Jav does the thinking (Proxy Offload)."
