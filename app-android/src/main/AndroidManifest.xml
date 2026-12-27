@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Cleartext: the modules talk to each other over plain HTTP / WebSockets on localhost. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application
         android:label="${appLabel}"
         android:icon="@mipmap/ic_launcher"
@@ -48,6 +49,10 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- The + button's pickers and the camera: invisible, opens Android's own screens. -->
+        <activity android:name=".PickActivity" android:exported="false" android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity="" />
 
         <!-- Runs voice activation, the VPU, the brain and device control: one service, one notification. -->
         <service

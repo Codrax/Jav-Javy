@@ -136,6 +136,19 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
     }
 
     override suspend fun pickTextFile(): String? = (Visible.activity?.get() as? MainActivity)?.pickText()
+    override val version: String get() = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
+    override suspend fun pickAttachment(kind: String) = PickActivity.get(ctx, kind)
+    override val hasCamera: Boolean get() = ctx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)
+    override suspend fun takePhoto() = PickActivity.get(ctx, "camera")
+    // "Navigate to …" (owner: the default map app): geo: with the place's name as the pin.
+    override fun navigate(lat: Double, lon: Double, name: String) {
+        val uri = android.net.Uri.parse("geo:$lat,$lon?q=$lat,$lon(" + android.net.Uri.encode(name) + ")")
+        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { openUrl("https://www.openstreetmap.org/directions?route=%3B$lat%2C$lon") }
+    }
+    override fun openUrl(url: String) {
+        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
     // Android's save picker, from whichever Javy screen is in front (the overlay too).
     override suspend fun saveTextFile(name: String, text: String): Boolean {
         val a = Visible.activity?.get() as? androidx.activity.ComponentActivity ?: return false

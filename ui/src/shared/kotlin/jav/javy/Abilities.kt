@@ -56,6 +56,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,8 +76,15 @@ val ABILITIES = listOf(
         listOf("Explain how a heat pump works", "What's a good name for a grey cat?", "Write a short birthday message for my sister")),
     Ability(Icons.Filled.Search, "Web search and pages", "Looks things up, reads web pages and finds pictures",
         listOf("Look up the latest CachyOS release", "Search Wikipedia for black holes", "Show me pictures of red pandas"), listOf("web.search", "web.read")),
-    Ability(Icons.Filled.Star, "Weather", "Today, tomorrow or the week ahead, here or anywhere",
+    Ability(Icons.Filled.Star, "Weather", "Today, tomorrow or the week ahead, here or anywhere, with a picture of the sky now",
         listOf("What's the weather tomorrow?", "Will it rain in London today?"), listOf("weather.get")),
+    Ability(Icons.Filled.LocationOn, "Places and maps", "Finds places nearby or by name on OpenStreetMap: a map, opening hours, open now, phone, directions",
+        listOf("What are pizza places nearby?", "Which pharmacies are open near me?", "Is La Pronto Pizza open?",
+            "Find me the address of the Polytechnic University of Timisoara"), listOf("places.search")),
+    Ability(Icons.Filled.Edit, "Adding places to the map", "Adds a place you describe (a photo of its hours helps) to OpenStreetMap; you check it in a popup first",
+        listOf("Add this bakery to OpenStreetMap: Brutăria Bună, Strada Mărășești 5, Timișoara"), listOf("osm.add")),
+    Ability(Icons.Filled.Add, "Sending Jav files", "The + by the type box: files, photos and videos, the camera, a screenshot, audio, your location",
+        listOf("What's in this picture?", "Summarize this PDF", "Transcribe this recording"), emptyList()),
     Ability(Icons.Filled.Build, "Math, units and money", "Calculations, unit conversions and exchange rates",
         listOf("What's 17 percent of 2340?", "Convert 5 miles to kilometers", "How much is 100 euros in dollars?"), listOf("math.calc", "units.convert", "exchange.convert")),
     Ability(Icons.Filled.Lock, "Passwords and random picks", "Passwords, PINs, names, numbers, coin flips and dice",
@@ -105,10 +115,10 @@ val ABILITIES = listOf(
         listOf("What's on my calendar tomorrow?", "Add a dentist appointment on Friday at 10"), listOf("calendar.viewevents")),
     Ability(Icons.Filled.CheckCircle, "Tasks", "Your to-do lists: add, change, finish and read tasks",
         listOf("Add buy milk to my tasks", "What are my tasks for today?"), listOf("android.viewtasks", "tasks.viewtasks")),
-    Ability(Icons.Filled.Email, "Email", "Checks, reads, archives and sends mail, attachments included",
-        listOf("Check my email", "Read my latest email", "Save the attachments of that email"), listOf("email.viewemails")),
-    Ability(Icons.Filled.MailOutline, "Chats", "Your Matrix chats: reads them, sends messages and saves the files people sent",
-        listOf("Check my chats", "Read my chat with Alex", "Save the file Alex sent"), listOf("message.viewchats")),
+    Ability(Icons.Filled.Email, "Email", "Checks, reads, archives, deletes and sends mail, attachments included",
+        listOf("Check my email", "Read my latest email", "Save the attachments of that email", "Delete that email"), listOf("email.viewemails")),
+    Ability(Icons.Filled.MailOutline, "Chats", "Your Matrix chats: reads them, sends and deletes your messages, saves the files people sent",
+        listOf("Check my chats", "Read my chat with Alex", "Save the file Alex sent", "Delete my last message to Alex"), listOf("message.viewchats")),
     Ability(Icons.Filled.ThumbUp, "Notifications and recaps", "What came in while you were away, summed up",
         listOf("What did I miss?", "Check my notifications"), listOf("notifications.check")),
     Ability(Icons.AutoMirrored.Filled.List, "Workflows", "Your step-by-step routines: run, create and schedule them by voice",

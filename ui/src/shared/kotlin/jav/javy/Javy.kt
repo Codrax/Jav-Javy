@@ -84,6 +84,19 @@ interface JavyPlatform {
     fun encodeAudio(wav: java.io.File): java.io.File? = null
     /** The recording / transcription notifications. */
     val voiceNotices: VoiceNoteNotices? get() = null
+    /** This app's version (shown at the bottom of Settings, owner). */
+    val version: String get() = ""
+    /** A file for the + button (owner): [kind] = "file" | "media" (photos and videos) | "audio"; null = cancelled. The
+     *  phone copies it into Javy's own folder (the brain reads it there). */
+    suspend fun pickAttachment(kind: String): jav.brain.Attachment? = null
+    /** A photo taken now (owner: "a camera option, so you take a photo"): phone = the camera app, PC = the webcam. */
+    suspend fun takePhoto(): jav.brain.Attachment? = null
+    /** Whether [takePhoto] can work here (the PC: a webcam and ffmpeg). */
+    val hasCamera: Boolean get() = false
+    /** "Navigate to …" (owner: "in your default map app"): phone geo:, PC OpenStreetMap's directions in the browser. */
+    fun navigate(lat: Double, lon: Double, name: String) {}
+    /** Opens a web page (OpenStreetMap's sign-in). */
+    fun openUrl(url: String) {}
 }
 
 /** The blob's mood. */
@@ -190,6 +203,10 @@ class Javy(
         }
         // The brain can open this app's settings ("Jav, open your settings").
         // Email / chat sends: a Send / Don't send popup with the whole draft (owner: always confirmed on the client side).
+        // Attachments are read here (the phone keeps them in Javy's own folder, which device control can't reach), and
+        // adding a place to OpenStreetMap waits for the owner's edits (OsmConfirm).
+        scope.launch { brain.collect { b -> b?.readLocal = { path -> java.io.File(path).takeIf { it.isFile && it.length() < 25_000_000 }?.readBytes() }
+            b?.confirmOsm = { draft -> OsmConfirm.ask(draft) } } }
         scope.launch { brain.collect { b -> b?.confirmSend = { action, text ->
             ActionConfirm.ask(jav.dcm.ConfirmRequest(action, kotlinx.serialization.json.JsonObject(emptyMap()), text, "Jav", timeoutMs = 120_000))
         } } }
@@ -309,10 +326,45 @@ class Javy(
         }
     }
 
-    /** Typed input: the same as saying it to Jav. */
+    /** Typed input: the same as saying it to Jav. What the + button attached goes with it. */
     fun send(text: String) {
         val t = text.trim()
-        if (t.isNotEmpty()) brain.value?.input(t)
+        val att = attachments.value
+        if (t.isEmpty() && att.isEmpty()) return
+        attachments.value = emptyList()
+        typeBoxTemp.value = false
+        brain.value?.input(t, att)
+    }
+
+    /** Attached with the + button, sent with the next typed words (owner). */
+    val attachments = MutableStateFlow<List<jav.brain.Attachment>>(emptyList())
+    /** The + button's "Text" with the type box switched off: it shows until something is sent (owner). */
+    val typeBoxTemp = MutableStateFlow(false)
+    /** The + button's choices that are possible on this device right now. */
+    fun canAttach(kind: String): Boolean = when (kind) {
+        "camera" -> platform.hasCamera
+        "screenshot" -> dcm.value?.capabilityInfo()?.any { it.id == "screenshot" && it.available } == true
+        "location" -> dcm.value?.capabilityInfo()?.any { it.id == "location" && it.available } == true
+        else -> true
+    }
+
+    /** The + button (owner: files, photos and videos, camera, screenshot, audio, location). Null = nothing attached. */
+    suspend fun attach(kind: String): jav.brain.Attachment? {
+        val here = brain.value?.config?.deviceId.orEmpty()
+        val a = runCatching { when (kind) {
+            "camera" -> platform.takePhoto()
+            "screenshot" -> dcm.value?.run("screenshot.save", kotlinx.serialization.json.JsonObject(emptyMap()))?.let { r ->
+                val path = (r["path"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@let null
+                jav.brain.Attachment(path.substringAfterLast('/'), path, "screenshot") }
+            "location" -> dcm.value?.run("location.get", kotlinx.serialization.json.JsonObject(emptyMap()))?.let { r ->
+                fun d(k: String) = (r[k] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()
+                val lat = d("lat") ?: return@let null; val lon = d("lon") ?: return@let null
+                jav.brain.Attachment(tr("My location"), kind = "location", lat = lat, lon = lon) }
+            else -> platform.pickAttachment(kind)
+        } }.getOrNull() ?: return null
+        val withDevice = a.copy(device = a.device.ifBlank { here })
+        attachments.value = attachments.value + withDevice
+        return withDevice
     }
 
     /**
@@ -322,6 +374,11 @@ class Javy(
     fun useSuggestion(s: jav.brain.Suggestion) {
         when (s.kind) {
             "reply" -> send(s.text)
+            "navigate" -> {
+                fun d(k: String) = (s.args?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()
+                val lat = d("lat"); val lon = d("lon")
+                if (lat != null && lon != null) platform.navigate(lat, lon, (s.args?.get("name") as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty())
+            }
             "action" -> scope.launch { runCatching { brain.value?.runSuggestion(s) } }
             "save" -> scope.launch {
                 val text = (s.args?.get("text") as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return@launch

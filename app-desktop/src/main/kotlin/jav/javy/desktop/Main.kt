@@ -321,6 +321,35 @@ fun main(args: Array<String>) {
         }
         override fun playChime(id: String) = playPcm(Chime.pcm(id), Chime.RATE)
         override fun openSettings() { settingsOpen.value = true; settingsAsked.value++ }
+        override val version: String get() = System.getProperty("jpackage.app-version").orEmpty()
+        // The + button (owner): a file dialog; files stay where they are (device control reads them there).
+        override suspend fun pickAttachment(kind: String): jav.brain.Attachment? = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            var picked: File? = null
+            javax.swing.SwingUtilities.invokeAndWait {
+                val d = java.awt.FileDialog(null as java.awt.Frame?, when (kind) { "media" -> "Photos and videos"; "audio" -> "Audio"; else -> "Attach a file" }, java.awt.FileDialog.LOAD)
+                val home = File(System.getProperty("user.home"))
+                d.directory = File(home, when (kind) { "media" -> "Pictures"; "audio" -> "Music"; else -> "Downloads" }).takeIf { it.isDirectory }?.path ?: home.path
+                val exts = when (kind) { "media" -> MEDIA_EXT; "audio" -> AUDIO_EXT; else -> null }
+                if (exts != null) d.setFilenameFilter { _, n -> n.substringAfterLast('.', "").lowercase() in exts }
+                d.isVisible = true
+                if (d.file != null) picked = File(d.directory, d.file)
+            }
+            picked?.takeIf { it.isFile }?.let { f -> jav.brain.Attachment(f.name, f.absolutePath, attachmentKind(f.name)) }
+        }
+        // Camera (owner: "take a photo"): one frame from the webcam with ffmpeg, into ~/Pictures/Javy.
+        override val hasCamera: Boolean get() = File("/dev/video0").exists() && hasTool("ffmpeg")
+        override suspend fun takePhoto(): jav.brain.Attachment? = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            val dir = File(System.getProperty("user.home"), "Pictures/Javy").apply { mkdirs() }
+            val f = File(dir, "Photo " + java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss")) + ".jpg")
+            // A second of frames first: webcams start dark and adjust.
+            val p = ProcessBuilder("ffmpeg", "-loglevel", "error", "-y", "-f", "v4l2", "-i", "/dev/video0", "-ss", "1.2", "-frames:v", "1", f.absolutePath)
+                .redirectErrorStream(true).start()
+            if (!p.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); null }
+            else f.takeIf { it.isFile && it.length() > 0 }?.let { jav.brain.Attachment(it.name, it.absolutePath, "photo") }
+        }
+        override fun navigate(lat: Double, lon: Double, name: String) =
+            openUrl("https://www.openstreetmap.org/directions?route=%3B$lat%2C$lon#map=17/$lat/$lon")
+        override fun openUrl(url: String) { runCatching { ProcessBuilder("xdg-open", url).start() } }
         override suspend fun pickTextFile(): String? = kotlinx.coroutines.withContext(Dispatchers.IO) {
             var picked: File? = null
             javax.swing.SwingUtilities.invokeAndWait {
@@ -474,6 +503,17 @@ fun main(args: Array<String>) {
             }
         }
 
+        // A new OpenStreetMap point (owner: edit everything before Send): its own always-on-top window.
+        val osm by jav.javy.OsmConfirm.pending.collectAsState()
+        osm?.let { p ->
+            DialogWindow(onCloseRequest = { jav.javy.OsmConfirm.answer(p, null) }, title = "Javy: add to OpenStreetMap?",
+                alwaysOnTop = true, resizable = true, icon = remember { blobIcon(true, 256) },
+                state = rememberDialogState(size = DpSize(520.dp, 820.dp), position = WindowPosition(Alignment.Center))) {
+                LaunchedEffect(p) { onTop(window) }
+                jav.javy.JavyTheme { Box(Modifier.fillMaxSize().background(Color(0xFF16161D))) { jav.javy.OsmDraftCard(p) } }
+            }
+        }
+
         // An "ask" action (delete, kill, write…): its own always-on-top window, focused, Esc = no.
         val confirm by jav.javy.ActionConfirm.pending.collectAsState()
         confirm?.let { p ->
@@ -481,7 +521,7 @@ fun main(args: Array<String>) {
                 alwaysOnTop = true, resizable = false, icon = remember { blobIcon(true, 256) },
                 onKeyEvent = { if (it.key == androidx.compose.ui.input.key.Key.Escape) { jav.javy.ActionConfirm.answer(p, false); true } else false },
                 state = rememberDialogState(size = DpSize(480.dp, if ('\n' in p.request.text) 420.dp else 230.dp), position = WindowPosition(Alignment.Center))) {
-                LaunchedEffect(p) { window.toFront(); window.requestFocus() }
+                LaunchedEffect(p) { onTop(window) }
                 jav.javy.JavyTheme { Box(Modifier.fillMaxSize().background(Color(0xFF16161D))) { jav.javy.ActionConfirmCard(p) } }
             }
         }
@@ -786,3 +826,28 @@ private fun parseArgs(args: Array<String>): Map<String, String> {
     }
     return out
 }
+
+/**
+ * A popup that must stay above every other window (owner: the "allow this?" popup "should have a stay on top attribute"):
+ * always-on-top asked again once it's really shown (a window manager can drop the first request made before it's mapped),
+ * raised and focused, and raised again for a few seconds in case another window was opened over it right then.
+ */
+private suspend fun onTop(w: java.awt.Window) {
+    repeat(6) { i ->
+        javax.swing.SwingUtilities.invokeLater {
+            w.isAlwaysOnTop = false; w.isAlwaysOnTop = true
+            w.toFront(); if (i == 0) w.requestFocus()
+        }
+        kotlinx.coroutines.delay(if (i == 0) 150 else 500)
+    }
+}
+
+private val MEDIA_EXT = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "mp4", "mkv", "webm", "mov", "avi")
+private val AUDIO_EXT = setOf("mp3", "m4a", "wav", "ogg", "opus", "flac", "aac")
+internal fun attachmentKind(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+    "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic" -> "picture"
+    "mp4", "mkv", "webm", "mov", "avi" -> "video"
+    in AUDIO_EXT -> "audio"
+    else -> "file"
+}
+private fun hasTool(t: String) = System.getenv("PATH").orEmpty().split(':').any { File(it, t).canExecute() }

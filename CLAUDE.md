@@ -239,3 +239,14 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   `-x :app-desktop:buildNative` (install-linux.sh takes the kept libraries); same build stamp = no compile; same install stamp =
   "Javy is up to date", the running Javy isn't touched. Gradle runs with `--build-cache` and the repos' build/ folders stay, so only
   changed modules recompile. Tested with a stand-in gradlew (first / again / module / llama.cpp / GPU off / again).
+- **Advanced settings** (owner, 2026-12-27: "a sub menu … above the logs panel"): Page.ADVANCED (`Extras.kt` AdvancedScreen):
+  signature switches (SMS, chat, email), Proxy Offload (moved from Settings), OpenStreetMap sign-in (the owner's own OAuth client
+  ID, the code pasted back). Volume and Location moved to Customize. The version (`JavyPlatform.version`) at the bottom of Settings.
+- **The + button** (owner): Files, Photos & videos, Camera (phone camera app / PC webcam with ffmpeg), Screenshot (DCM), Text (only
+  when the type box is off: shows it for once, `typeBoxTemp`), Audio, Location (DCM location.get). Type box off = only the circle +.
+  Picked files: PC stays where it is, phone copied to cache/attachments (`PickActivity`). Chips above the box, in the turn's card.
+- Answer card: a weather icon (`WeatherBadge`), places on an OSM tile map with numbered pins and pills (`PlacesView`; tap = "Tell me
+  more about X"), a Navigate pill (phone geo: intent, PC openstreetmap.org directions). The card gives way when the screen is full
+  (the type box got squished on the phone) and the box has a min height.
+- Waiting for the owner: `AuthorizationBanner` (shield, coloured) in the panel while an Ask popup, the OSM popup or a proxy trust
+  question is open; the PC popups re-assert always-on-top and raise themselves for ~3 s (`onTop`).

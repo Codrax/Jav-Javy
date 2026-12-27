@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -189,7 +191,8 @@ fun JavyPanel(
                 val brain by javy.brain.collectAsState()
                 val jobs by javy.jobs.collectAsState()
                 AnswerCard(t, Modifier.padding(horizontal = 16.dp), radius = if (floating) 14.dp else 24.dp, jobs = jobs.filter { it.key in t.jobs },
-                    searchUrl = { q -> brain?.config?.let { jav.brain.WebSearch.browserUrl(it, q) } }, onSuggestion = javy::useSuggestion)
+                    searchUrl = { q -> brain?.config?.let { jav.brain.WebSearch.browserUrl(it, q) } }, onSuggestion = javy::useSuggestion,
+                    onPlace = { pl -> javy.send("Tell me more about ${pl.name}") })
             }
         }
     }
@@ -213,23 +216,39 @@ fun JavyPanel(
         }
     }
 
+    val temp by javy.typeBoxTemp.collectAsState()
+    val typeBox = (showInput ?: settings.typeBoxOn(javy.platform.kind)) || temp
+    var attachOpen by remember { mutableStateOf(false) }
+    // The + and its choices, what's attached, then the type box (owner: "if the text window is hidden, only show the
+    // circle plus button").
+    val input = @Composable {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AttachChoices(javy, attachOpen, typeBox, onDark, floating) { attachOpen = false }
+            AttachmentChips(javy, onDark, floating)
+            if (typeBox) Box(Modifier.alpha(if (typingElsewhere) 0f else 1f)) {
+                InputBar(javy, onDark, floating = floating, typeElsewhere = typeElsewhere, autoFocus = temp,
+                    plus = { AttachButton(javy, attachOpen, { attachOpen = it }, onDark, floating) })
+            } else AttachButton(javy, attachOpen, { attachOpen = it }, onDark, floating, size = 44.dp)
+        }
+    }
+    // The answer gives way when the screen is full (owner: the type box got squished on the phone by a long answer).
+    val cardSlot: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = { if (fill) Box(Modifier.weight(1f, fill = false)) { card() } else card() }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (blobTop) {
             if (floating) ShadowBehind { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { blob(); hint(); heard() } }
             else { blob(); hint(); heard() }
-            card()
+            cardSlot()
+            AuthorizationBanner(floating)
             if (fill) Spacer(Modifier.weight(1f, fill = true))
-            if (showInput ?: settings.typeBoxOn(javy.platform.kind)) {
-                // The PC popup (owner): the type box only once the answer is done (not while listening or working).
-                val ready = !floating || (phase != Phase.LISTENING && phase != Phase.THINKING && (turn == null || turn.finished))
-                AnimatedVisibility(ready, enter = fadeIn(SafeTween()) + androidx.compose.animation.expandVertically(SafeTween()), exit = fadeOut(SafeTween()) + androidx.compose.animation.shrinkVertically(SafeTween())) {
-                    Box(Modifier.alpha(if (typingElsewhere) 0f else 1f)) { InputBar(javy, onDark, floating = floating, typeElsewhere = typeElsewhere) }
-                }
+            // The PC popup (owner): the type box only once the answer is done (not while listening or working).
+            val ready = !floating || (phase != Phase.LISTENING && phase != Phase.THINKING && (turn == null || turn.finished))
+            AnimatedVisibility(ready, enter = fadeIn(SafeTween()) + androidx.compose.animation.expandVertically(SafeTween()), exit = fadeOut(SafeTween()) + androidx.compose.animation.shrinkVertically(SafeTween())) {
+                input()
             }
         } else {
             if (fill) Spacer(Modifier.weight(1f, fill = true))
-            card(); heard(); hint(); blob()
-            if (showInput ?: settings.typeBoxOn(javy.platform.kind)) InputBar(javy, onDark)
+            cardSlot(); AuthorizationBanner(floating); heard(); hint(); blob()
+            input()
         }
     }
 }
@@ -268,7 +287,7 @@ private fun ShadowBehind(content: @Composable () -> Unit) {
 /** The white popup: progress lines and what Jav did (icons), then the answer, typed out as it arrives. */
 @Composable
 fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, jobs: List<jav.brain.BackgroundJob> = emptyList(), searchUrl: (String) -> String? = { null },
-               onSuggestion: (jav.brain.Suggestion) -> Unit = {}) {
+               onSuggestion: (jav.brain.Suggestion) -> Unit = {}, onPlace: (jav.brain.Places.Place) -> Unit = {}) {
     Surface(modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(if (radius < 20.dp) 8.dp else 18.dp, RoundedCornerShape(radius), ambientColor = Color.Black.copy(alpha = 0.3f)),
         shape = RoundedCornerShape(radius), color = Color.White) {
         // The pills are the last thing in the scrolling part (owner: outside it, they got squashed on the phone when the
@@ -292,6 +311,10 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, jo
             // Sent by another Jav (owner: a label only; the brain just gets the request).
             if (turn.from.isNotBlank()) Text(tr("From {0}", turn.from), color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFFF0F0F5)).padding(horizontal = 8.dp, vertical = 3.dp))
+            // What the owner attached (owner: the + button).
+            if (turn.attachments.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (a in turn.attachments) AttachedChip(a, Ink, Color(0xFFF0F0F5))
+            }
             val steps = turn.steps
             val answerStep = if (turn.finished) steps.indexOfLast { it.say.isNotBlank() } else -1
             steps.forEachIndexed { i, step ->
@@ -309,7 +332,16 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, jo
             when {
                 turn.finished -> {
                     val answer = turn.answer.ifBlank { if (turn.status == "error") tr("Sorry, something went wrong") + "${turn.error?.let { ": $it" } ?: "."}" else "" }
+                    val all = remember(turn.id, turn.steps.size) { turn.steps.flatMap { it.outcomes } + turn.outcomes }
+                    // The weather right now, drawn (owner).
+                    val weather = remember(all) { all.lastOrNull { it.ok && it.action == "weather.get" }?.data?.get("weather")
+                        ?.let { runCatching { jav.brain.BrainJson.decodeFromJsonElement(jav.brain.Online.WeatherNow.serializer(), it) }.getOrNull() } }
+                    if (weather != null) WeatherBadge(weather)
                     if (answer.isNotBlank()) TypedText(turn.id, answer)
+                    // Places on a map, with their pills (owner).
+                    val found = remember(all) { all.lastOrNull { it.ok && (it.action == "places.search" || it.action == "places.info") }?.data?.get("places")
+                        ?.let { runCatching { jav.brain.BrainJson.decodeFromJsonElement(jav.brain.Places.Found.serializer(), it) }.getOrNull() } }
+                    if (found != null && found.places.isNotEmpty()) PlacesView(found, onPlace)
                     // Pictures the searches found, under the answer (owner).
                     val pics = remember(turn.id, turn.steps.size) {
                         (turn.steps.flatMap { it.outcomes } + turn.outcomes).filter { it.action == "web.search" }
@@ -413,7 +445,7 @@ private fun SuggestionPills(items: List<jav.brain.Suggestion>, onTap: (jav.brain
                     else -> onTap(s)
                 } }
                 .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (link) { Icon(when (s.kind) { "copy" -> CopyIcon; "save" -> SaveIcon; else -> OpenInBrowser }, null, tint = Color(0xFF2F80ED),
+                if (link) { Icon(when (s.kind) { "copy" -> CopyIcon; "save" -> SaveIcon; "navigate" -> Icons.Filled.LocationOn; else -> OpenInBrowser }, null, tint = Color(0xFF2F80ED),
                     modifier = Modifier.size(15.dp)); Spacer(Modifier.width(6.dp)) }
                 Text(if (s.kind == "copy" && copied) tr("Copied") else if (own) tr(s.text) else s.text, color = if (link) Color(0xFF1F5FBF) else Ink, fontSize = 14.sp, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
@@ -545,13 +577,16 @@ fun labelFor(a: PlannedAction): String {
 /** The small text box with a send arrow, for when you'd rather type. */
 @Composable
 fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier, floating: Boolean = false,
-             typeElsewhere: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, autoFocus: Boolean = false, onSent: () -> Unit = {}) {
+             typeElsewhere: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, autoFocus: Boolean = false, onSent: () -> Unit = {},
+             plus: (@Composable () -> Unit)? = null) {
     // Kept in Javy (owner: closing the PC's typing box lost what was typed); cleared once sent.
     val text by javy.draft.collectAsState()
     val bg = if (floating) Color.White else if (onDark) Color.White.copy(alpha = 0.1f) else Color(0xFFF0F0F5)
     val fg = if (onDark && !floating) Color.White else Ink
     val shape = RoundedCornerShape(if (floating) 14.dp else 26.dp)
-    fun send() { if (text.isNotBlank()) { javy.send(text); javy.draft.value = ""; onSent() } }
+    val attached by javy.attachments.collectAsState()
+    val canSend = text.isNotBlank() || attached.isNotEmpty()
+    fun send() { if (canSend) { javy.send(text); javy.draft.value = ""; onSent() } }
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { delay(60); runCatching { focus.requestFocus() } }
@@ -560,7 +595,8 @@ fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier, floatin
         .then(if (floating) Modifier.shadow(8.dp, shape, ambientColor = Color.Black.copy(alpha = 0.3f)) else Modifier).clip(shape).background(bg)
         // Only the box itself, and no button flash (owner).
         .then(if (typeElsewhere != null) Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { typeElsewhere(bounds) } else Modifier)
-        .padding(start = 18.dp, end = 6.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(start = if (plus != null) 6.dp else 18.dp, end = 6.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (plus != null) { plus(); Spacer(Modifier.width(8.dp)) }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (text.isEmpty()) Text(tr("Type…"), color = fg.copy(alpha = 0.45f), fontSize = 16.sp)
             else if (typeElsewhere != null) Text(text, color = fg, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -571,9 +607,9 @@ fun InputBar(javy: Javy, onDark: Boolean, modifier: Modifier = Modifier, floatin
                     .onFocusChanged { javy.typing.value = it.isFocused })
         }
         val accent = javy.settings.collectAsState().value.themeColor.asColor()
-        Box(Modifier.size(40.dp).clip(CircleShape).background(if (text.isBlank()) fg.copy(alpha = 0.12f) else accent)
-            .clickable(enabled = text.isNotBlank()) { send() }, contentAlignment = Alignment.Center) {
-            Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = if (text.isBlank()) fg.copy(alpha = 0.4f) else Color.White, modifier = Modifier.size(20.dp))
+        Box(Modifier.size(40.dp).clip(CircleShape).background(if (!canSend) fg.copy(alpha = 0.12f) else accent)
+            .clickable(enabled = canSend) { send() }, contentAlignment = Alignment.Center) {
+            Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = if (!canSend) fg.copy(alpha = 0.4f) else Color.White, modifier = Modifier.size(20.dp))
         }
     }
 }

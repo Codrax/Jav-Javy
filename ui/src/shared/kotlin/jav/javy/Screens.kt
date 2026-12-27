@@ -96,7 +96,7 @@ val JavyBackground = Color(0xFF0B0B10)
 private val Bg = JavyBackground
 internal val CardBg = Color(0xFF17171F)
 
-enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, IMAGE_MODELS, SPEECH_MODELS, WORKFLOWS, LOGS, ABILITIES }
+enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, IMAGE_MODELS, SPEECH_MODELS, WORKFLOWS, LOGS, ABILITIES, ADVANCED }
 
 /** The dark theme every Javy screen uses. */
 @Composable
@@ -141,6 +141,7 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
                     // A tapped example runs as typed input; the phone goes home to show it, the PC's popup shows it (owner).
                     Page.ABILITIES -> AbilitiesScreen(javy, { go(Page.SETTINGS) }) { e -> javy.send(e); go(if (settingsOnly) Page.SETTINGS else Page.HOME) }
                     Page.LOGS -> LogsScreen(javy) { go(Page.SETTINGS) }
+                    Page.ADVANCED -> AdvancedScreen(javy) { go(Page.SETTINGS) }
                     Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it, image = false) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
                     Page.IMAGE_MODELS -> javy.platform.models?.let { ModelsScreen(javy, it, image = true) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
                     Page.SPEECH_MODELS -> SpeechModelsScreen(javy) { go(Page.SETTINGS) }
@@ -150,7 +151,7 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
                 } }
             }
         }
-        val tab = if (current in setOf(Page.MODELS, Page.IMAGE_MODELS, Page.SPEECH_MODELS, Page.LOGS, Page.ABILITIES)) Page.SETTINGS else current
+        val tab = if (current in setOf(Page.MODELS, Page.IMAGE_MODELS, Page.SPEECH_MODELS, Page.LOGS, Page.ABILITIES, Page.ADVANCED)) Page.SETTINGS else current
         if (rail) Row(Modifier.fillMaxSize()) { JavyRail(tabList, tab) { go(it) }; Pages(Modifier.weight(1f).fillMaxHeight()) }
         else Column(Modifier.fillMaxSize()) {
             Pages(Modifier.weight(1f).fillMaxWidth())
@@ -208,6 +209,15 @@ fun ProxyCertDialog(javy: Javy) {
 /** An "ask" action waiting for the owner (the PC shows [ActionConfirmCard] in its own window). */
 @Composable
 fun ActionConfirmDialog() {
+    val osm by OsmConfirm.pending.collectAsState()
+    osm?.let { pending ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { OsmConfirm.answer(pending, null) }, properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
+            Box(Modifier.padding(16.dp).widthIn(max = 520.dp).heightIn(max = 720.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xFF16161D))) {
+                OsmDraftCard(pending)
+            }
+        }
+    }
     val p by ActionConfirm.pending.collectAsState()
     p?.let { pending ->
         androidx.compose.ui.window.Dialog(onDismissRequest = { ActionConfirm.answer(pending, false) }, properties = androidx.compose.ui.window.DialogProperties(
@@ -460,21 +470,6 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
     }
 
-    // Jav's own voice volume (owner), on top of the system volume. Letting go plays a short line at that volume.
-    val outSettings by javy.output.collectAsState()
-    outSettings?.let { o ->
-        val oc by o.config.collectAsState()
-        val volScope = rememberCoroutineScope()
-        Section("Volume") {
-            var vol by remember(oc.volume) { mutableStateOf(oc.volume) }
-            Text(tr("Voice: {0} %", (vol * 100).toInt()), color = Color.White, fontSize = 15.sp)
-            Slider(vol, { vol = it }, valueRange = 0f..1f, onValueChangeFinished = {
-                val c = oc.copy(volume = (vol * 20).toInt() / 20f); o.updateConfig(c); javy.platform.saveOutput(c)
-                if (c.volume > 0f && c.enabled) volScope.launch { o.stop(); o.say(tr("This loud."), c.voice) }
-            })
-        }
-    }
-
     vaEngine?.let { e ->
         val va by e.config.collectAsState()
         Section("Voice") {
@@ -610,12 +605,6 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
                 javy.saveBrain(cfg.copy(searchEngine = engine, searchUrl = url.trim()), restart = false)
             }
         }
-        Section("Location") {
-            // Where "what's the weather?" means, when no place is named (weather.get).
-            var place by remember(cfg) { mutableStateOf(cfg.location) }
-            OutlinedTextField(place, { place = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("City, for the weather")) })
-            SaveButton(place.trim() != cfg.location) { javy.saveBrain(cfg.copy(location = place.trim()), restart = false) }
-        }
         Section("Proxy", trailing = {
             if (restarting || reconnecting) androidx.compose.material3.CircularProgressIndicator(Modifier.size(14.dp), color = Color.White.copy(alpha = 0.8f), strokeWidth = 2.dp)
         }) {
@@ -663,35 +652,6 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
                 own = listOfNotNull(dcm?.config?.value?.uuid?.let { it.lowercase() to "this device" }).toMap(),
                 onDismiss = { managing = false })
         }
-        // Proxy Offload (owner): this Jav's thinking runs on another Jav's model, through the proxy (hearing, actions and
-        // the voice stay here). None / Enabled (always; picks among the chosen Javs, any if none is chosen) / If available
-        // (only while a chosen Jav is online, else this device's model). The Javs are pills, tapped on and off.
-        if (cfg.capUrl.isNotBlank()) Section("Proxy Offload") {
-            val devs by b.devices.collectAsState()
-            val javs = devs.filter { "ai" in it.capabilities }
-            Choice(listOf("none" to "None", "on" to "Enabled", "available" to "If available"), cfg.model.offload) { m ->
-                // Enabled doesn't load this device's model, the others do: a reload when that changes.
-                if (m != cfg.model.offload) javy.saveBrain(cfg.copy(model = cfg.model.copy(offload = m)), restart = true)
-            }
-            if (cfg.model.offload != "none") {
-                if (javs.isEmpty()) Text(tr("No other Jav on the proxy"), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
-                else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    javs.forEach { j ->
-                        val on = j.uuid in cfg.model.offloadJavs
-                        Row(Modifier.clip(RoundedCornerShape(50)).background(if (on) Color.White else Color.White.copy(alpha = 0.08f))
-                            .clickable {
-                                val list = if (on) cfg.model.offloadJavs - j.uuid else cfg.model.offloadJavs + j.uuid
-                                javy.saveBrain(cfg.copy(model = cfg.model.copy(offloadJavs = list)), restart = false)   // read on every call
-                            }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(if (j.connected) Color(0xFFA3E635) else Color(0xFFEF4444)))
-                            Spacer(Modifier.width(8.dp))
-                            Text(j.name.removePrefix("Jav on "), color = if (on) Color.Black else Color.White, fontSize = 14.sp, maxLines = 1)
-                        }
-                    }
-                }
-                if (cfg.model.offloadJavs.isEmpty() && javs.isNotEmpty()) Text(tr("None picked: any online Jav"), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
-            }
-        }
           }
     }
 
@@ -724,6 +684,11 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
 
     javy.platform.ExtraSettings()
 
+    // Advanced (owner: signatures, Proxy Offload, OpenStreetMap: "a sub menu … above the logs panel").
+    Section("Advanced") {
+        PageRow(tr("Advanced settings"), tr("Signatures, Proxy Offload, OpenStreetMap")) { onModels(Page.ADVANCED) }
+    }
+
     // Owner: a button to view the logs.
     Section("Logs") {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onLogs() }.padding(vertical = 6.dp),
@@ -735,6 +700,9 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
             Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
         }
     }
+    // The version (owner: "at the bottom of the settings ui").
+    Text("Javy " + javy.platform.version.ifBlank { "dev" }, color = Color.White.copy(alpha = 0.4f), fontSize = 12.sp,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp))
 }
 
 private val LEVELS = listOf(jav.dcm.Levels.OFF to "Disable", jav.dcm.Levels.ASK to "Ask", jav.dcm.Levels.ON to "Enable")
@@ -786,7 +754,7 @@ private fun LevelSelect(level: String, enabled: Boolean = true, onSelect: (Strin
 }
 
 @Composable
-private fun SaveButton(enabled: Boolean, label: String = "Save", onClick: () -> Unit) {
+internal fun SaveButton(enabled: Boolean, label: String = "Save", onClick: () -> Unit) {
     Button(onClick, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text(tr(label)) }
 }
 
@@ -878,7 +846,7 @@ private fun Dropdown(options: List<String>, selected: String, label: (String) ->
 
 /** A row that opens another page: title, what's chosen there, an arrow. */
 @Composable
-private fun PageRow(title: String, sub: String, onClick: () -> Unit) =
+internal fun PageRow(title: String, sub: String, onClick: () -> Unit) =
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -952,6 +920,30 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Customi
         }
     }
 
+    // Jav's own voice volume (owner), on top of the system volume. Letting go plays a short line at that volume.
+    val outSettings by javy.output.collectAsState()
+    outSettings?.let { o ->
+        val oc by o.config.collectAsState()
+        val volScope = rememberCoroutineScope()
+        Section("Volume") {
+            var vol by remember(oc.volume) { mutableStateOf(oc.volume) }
+            Text(tr("Voice: {0} %", (vol * 100).toInt()), color = Color.White, fontSize = 15.sp)
+            Slider(vol, { vol = it }, valueRange = 0f..1f, onValueChangeFinished = {
+                val c = oc.copy(volume = (vol * 20).toInt() / 20f); o.updateConfig(c); javy.platform.saveOutput(c)
+                if (c.volume > 0f && c.enabled) volScope.launch { o.stop(); o.say(tr("This loud."), c.voice) }
+            })
+        }
+    }
+
+    brain?.let { b ->
+        val cfg = remember(tick, b) { b.config }
+        Section("Location") {
+            // Where "what's the weather?" means, when no place is named (weather.get).
+            var place by remember(cfg) { mutableStateOf(cfg.location) }
+            OutlinedTextField(place, { place = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("City, for the weather")) })
+            SaveButton(place.trim() != cfg.location) { javy.saveBrain(cfg.copy(location = place.trim()), restart = false) }
+        }
+    }
     // Wake chime … Blob position (owner: they belong in Customize, after Colour, Identity and Voice).
     // No Listening switch here (owner: the pill, the tile and the tray have it).
     Section("Javy") {
@@ -1067,3 +1059,39 @@ private fun KnowledgeEditor(b: jav.brain.Supervisor) {
     }
 }
 
+/** Proxy Offload (owner: in Settings → Advanced now). */
+@Composable
+internal fun ProxyOffloadSection(javy: Javy, b: jav.brain.Supervisor, cfg: BrainConfig) {
+    // Proxy Offload (owner): this Jav's thinking runs on another Jav's model, through the proxy (hearing, actions and
+    // the voice stay here). None / Enabled (always; picks among the chosen Javs, any if none is chosen) / If available
+    // (only while a chosen Jav is online, else this device's model). The Javs are pills, tapped on and off.
+    if (cfg.capUrl.isBlank()) Section("Proxy Offload") {
+        Text(tr("Link this Jav to a proxy first (Settings → Proxy)."), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+    }
+    if (cfg.capUrl.isNotBlank()) Section("Proxy Offload") {
+        val devs by b.devices.collectAsState()
+        val javs = devs.filter { "ai" in it.capabilities }
+        Choice(listOf("none" to "None", "on" to "Enabled", "available" to "If available"), cfg.model.offload) { m ->
+            // Enabled doesn't load this device's model, the others do: a reload when that changes.
+            if (m != cfg.model.offload) javy.saveBrain(cfg.copy(model = cfg.model.copy(offload = m)), restart = true)
+        }
+        if (cfg.model.offload != "none") {
+            if (javs.isEmpty()) Text(tr("No other Jav on the proxy"), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+            else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                javs.forEach { j ->
+                    val on = j.uuid in cfg.model.offloadJavs
+                    Row(Modifier.clip(RoundedCornerShape(50)).background(if (on) Color.White else Color.White.copy(alpha = 0.08f))
+                        .clickable {
+                            val list = if (on) cfg.model.offloadJavs - j.uuid else cfg.model.offloadJavs + j.uuid
+                            javy.saveBrain(cfg.copy(model = cfg.model.copy(offloadJavs = list)), restart = false)   // read on every call
+                        }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (j.connected) Color(0xFFA3E635) else Color(0xFFEF4444)))
+                        Spacer(Modifier.width(8.dp))
+                        Text(j.name.removePrefix("Jav on "), color = if (on) Color.Black else Color.White, fontSize = 14.sp, maxLines = 1)
+                    }
+                }
+            }
+            if (cfg.model.offloadJavs.isEmpty() && javs.isNotEmpty()) Text(tr("None picked: any online Jav"), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+        }
+    }
+}
