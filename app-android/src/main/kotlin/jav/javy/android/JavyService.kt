@@ -46,6 +46,7 @@ class JavyService : Service() {
         jav.output.android.OutputHolder.start(this)   // the voice first: the brain connects to it
         BrainHolder.localDevice = { DcmHolder.engine(applicationContext) }   // offline: this phone as a device
         BrainHolder.lastInput = { LastTouch.at(applicationContext) }   // the wake referee prefers the device in use
+        BrainHolder.recapNotify = { t, x -> recapNotification(applicationContext, t, x) }   // back after a while: one summary notification
         BrainHolder.start(this)
         if (mic) VaHolder.start(this)
         DcmHolder.onAction = { refresh(it) }
@@ -108,6 +109,21 @@ class JavyService : Service() {
                 .setContentText(tr(what) + " " + tr("Tap to review."))
                 .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(open).build())
         }
+
+        /** What came in while the owner was away (owner: "on the phone let's do it in a summary notification"). Tap = Javy. */
+        fun recapNotification(ctx: Context, title: String, text: String) {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(RECAP) == null)
+                nm.createNotificationChannel(NotificationChannel(RECAP, tr("While you were away"), NotificationManager.IMPORTANCE_DEFAULT))
+            val open = android.app.PendingIntent.getActivity(ctx, 5, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+            nm.notify(7793, NotificationCompat.Builder(ctx, RECAP)
+                .setSmallIcon(android.R.drawable.ic_dialog_email)
+                .setContentTitle(title).setContentText(text.lineSequence().firstOrNull().orEmpty())
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setAutoCancel(true).setContentIntent(open).build())
+        }
+        private const val RECAP = "javy-recap"
 
         fun certNotification(ctx: Context, changed: Boolean) {
             val nm = ctx.getSystemService(NotificationManager::class.java)

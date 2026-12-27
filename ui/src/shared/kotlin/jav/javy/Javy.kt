@@ -166,7 +166,7 @@ class Javy(
             var seen = -1L
             turns.collect { l ->
                 val newest = l.maxOfOrNull { it.id } ?: 0L
-                if (seen >= 0) l.filter { it.id > seen && (it.source == "job" || it.source == "schedule") }.maxByOrNull { it.id }?.let {
+                if (seen >= 0) l.filter { it.id > seen && (it.source == "job" || it.source == "schedule" || it.source == "recap") }.maxByOrNull { it.id }?.let {
                     _reactivated.value = System.currentTimeMillis(); runCatching { platform.onWake() }
                 }
                 seen = maxOf(seen, newest)
