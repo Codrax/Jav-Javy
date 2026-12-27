@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -139,6 +140,8 @@ fun JavyPanel(
      * put the overlay away and let Jav finish talking, without listening any more. Null = no such drag.
      */
     onSwipeAway: (() -> Unit)? = null,
+    /** Shown where the answer goes while there's none (the phone's home: the support card). */
+    idleCard: (@Composable () -> Unit)? = null,
 ) {
     val settings by javy.settings.collectAsState()
     val legible = TextStyle()   // the PC popup: the shared shadow behind the blob and the words, none of their own (owner)
@@ -148,6 +151,7 @@ fun JavyPanel(
     val live by javy.live.collectAsState()
     val va by javy.vaSnapshot.collectAsState()
     val wokeAt by javy.wokeAt.collectAsState()
+    val shownSince = remember { javy.wokeAt.value }   // the wake this screen opened after (the idle card's)
     // A new wake clears the screen, except for the request still going on (Interrupt "Add information": the owner adds
     // to it, its steps stay).
     val brainNow by javy.brain.collectAsState()
@@ -166,6 +170,7 @@ fun JavyPanel(
     // the red stop didn't work there).
     val busy = phase == Phase.THINKING || phase == Phase.LISTENING || (turn != null && !turn.finished)
     var armed by remember { mutableStateOf(false) }
+    var pendingTap by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     LaunchedEffect(busy) { if (!busy) armed = false }
     val tint by androidx.compose.animation.animateColorAsState(
         if (armed) androidx.compose.ui.graphics.lerp(settings.themeColor.asColor(), Color(0xFF8E1018), 0.92f) else settings.themeColor.asColor(), SafeTween())
@@ -194,10 +199,19 @@ fun JavyPanel(
                 }
             }
         Box(Modifier.size(blobSize).then(swipe).clickable(remember { MutableInteractionSource() }, null) {
+            // While busy a tap waits 0.5 s first (owner: it may be a double tap). One tap: words being said and heard
+            // = "done talking" (they go now, no waiting for the silence); otherwise Jav stops listening till it's done
+            // (red). A double tap, or a tap once red, stops the request.
             when {
                 !busy -> javy.wake()
                 armed -> { armed = false; javy.cancel() }
-                else -> { armed = true; javy.detach(speak = true) }
+                pendingTap != null -> { pendingTap?.cancel(); pendingTap = null; javy.cancel() }
+                else -> pendingTap = dragScope.launch {
+                    delay(500)
+                    pendingTap = null
+                    val talking = va.state == jav.va.VaState.ACTIVE && !liveText.isNullOrBlank()
+                    if (talking) javy.doneTalking() else { armed = true; javy.detach(speak = true) }
+                }
             }
         }, contentAlignment = Alignment.Center) {
             Blob(level, phase, tint, Modifier.size(blobSize), followUp = va.state == jav.va.VaState.CONTINUATION && liveText == null)
@@ -216,13 +230,16 @@ fun JavyPanel(
           }
         }
     }
+    val stretch = fill && !onlyRecent
     val card = @Composable {
-        AnimatedVisibility(turn != null && recent, enter = fadeIn() + slideInVertically { if (blobTop) -it / 4 else it / 4 },
-            exit = fadeOut() + slideOutVertically()) {
+        // Gone for good once Jav wakes (a tap, the wake word, the power button) or hears anything (owner).
+        if (idleCard != null && wokeAt == shownSince && phase != Phase.LISTENING && phase != Phase.THINKING && !(turn != null && recent) && said == null) idleCard()
+        AnimatedVisibility(turn != null && recent, if (stretch) Modifier.fillMaxHeight() else Modifier,
+            enter = fadeIn() + slideInVertically { if (blobTop) -it / 4 else it / 4 }, exit = fadeOut() + slideOutVertically()) {
             turn?.let { t ->
                 val brain by javy.brain.collectAsState()
                 val jobs by javy.jobs.collectAsState()
-                AnswerCard(t, Modifier.padding(horizontal = 16.dp), radius = if (floating) 14.dp else 24.dp, jobs = jobs.filter { it.key in t.jobs },
+                AnswerCard(t, Modifier.padding(horizontal = 16.dp).then(if (stretch) Modifier.fillMaxHeight() else Modifier), radius = if (floating) 14.dp else 24.dp, jobs = jobs.filter { it.key in t.jobs },
                     searchUrl = { q -> brain?.config?.let { jav.brain.WebSearch.browserUrl(it, q) } }, onSuggestion = javy::useSuggestion,
                     onPlace = { pl -> javy.send("Tell me more about ${pl.name}") },
                     // The home screen (owner: "so much space till the chat & pills"): as tall as the room left, then it scrolls.
@@ -266,22 +283,32 @@ fun JavyPanel(
         }
     }
     // The answer gives way when the screen is full (owner: the type box got squished on the phone by a long answer).
-    val cardSlot: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = { if (fill) Box(Modifier.weight(1f, fill = false)) { card() } else card() }
+    // The home screen (owner: "it does not expand until the text area"): an answer takes all the room down to the type box.
+    val cardSlot: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        if (fill) Box(Modifier.weight(1f, fill = stretch && turn != null && recent)) { card() } else card()
+    }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // The answer gets all the room left (owner: it shared it half and half with an empty spacer, so it stayed small and
+        // the support card's pills were cut off): the part above the type box is a column of its own, top- or
+        // bottom-aligned, where the card is the only thing that grows.
+        @Composable fun Upper(bottom: Boolean, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+            if (fill) Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp, if (bottom) Alignment.Bottom else Alignment.Top), content = content)
+            else content()
         if (blobTop) {
-            if (floating) ShadowBehind { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { blob(); hint(); heard() } }
-            else { blob(); hint(); heard() }
-            cardSlot()
-            AuthorizationBanner(floating)
-            if (fill) Spacer(Modifier.weight(1f, fill = true))
+            Upper(bottom = false) {
+                if (floating) ShadowBehind { Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { blob(); hint(); heard() } }
+                else { blob(); hint(); heard() }
+                cardSlot()
+                AuthorizationBanner(floating)
+            }
             // The PC popup (owner): the type box only once the answer is done (not while listening or working).
             val ready = !floating || (phase != Phase.LISTENING && phase != Phase.THINKING && (turn == null || turn.finished))
             AnimatedVisibility(ready, enter = fadeIn(SafeTween()) + androidx.compose.animation.expandVertically(SafeTween()), exit = fadeOut(SafeTween()) + androidx.compose.animation.shrinkVertically(SafeTween())) {
                 input()
             }
         } else {
-            if (fill) Spacer(Modifier.weight(1f, fill = true))
-            cardSlot(); AuthorizationBanner(floating); heard(); hint(); blob()
+            Upper(bottom = true) { cardSlot(); AuthorizationBanner(floating); heard(); hint(); blob() }
             input()
         }
     }

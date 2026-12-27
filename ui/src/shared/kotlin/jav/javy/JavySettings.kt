@@ -28,6 +28,12 @@ data class JavySettings(
     val shortcutType: String = "",
     /** The workflows list as last read from the server (owner: shown at once, and the tab stays while the server is away). */
     val workflowCache: List<CachedWorkflow> = emptyList(),
+    /** When Javy first ran (epoch ms; 0 = not yet): the support banners wait 3 days from here (Support). */
+    val firstUsedAt: Long = 0,
+    /** The support banners stay away until then (an X or the support pill pushed it on). */
+    val supportNextAt: Long = 0,
+    /** The developer page is on (5 taps on the version at the bottom of Settings). */
+    val developer: Boolean = false,
 )
 
 @Serializable

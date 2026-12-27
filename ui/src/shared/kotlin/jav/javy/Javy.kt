@@ -100,6 +100,8 @@ interface JavyPlatform {
     fun navigate(lat: Double, lon: Double, name: String) {}
     /** Opens a web page (OpenStreetMap's sign-in). */
     fun openUrl(url: String) {}
+    /** A short system hint (Android's toast); none on the PC. */
+    fun toast(text: String) {}
 }
 
 /** The blob's mood. */
@@ -179,6 +181,7 @@ class Javy(
         .also { scope.launch { kotlinx.coroutines.delay(500); runCatching { dcm.value?.capabilitiesChanged() } } }   // voice notes are ready: announced
 
     init {
+        Support.start(this)
         // The app's words: the phone's pick, the PC's system language; English where there's no translation.
         Strings.use(if (platform.kind == "android") initial.uiLanguage else "")
         scope.launch { settings.collect { Strings.use(if (platform.kind == "android") it.uiLanguage else "") } }
@@ -273,6 +276,9 @@ class Javy(
      * unless woken again by the wake word or a tap), and the request being worked on finishes its actions. [speak] = the
      * orbs were swiped away to let Jav finish talking; otherwise (the overlay left the screen) it says nothing more.
      */
+    /** "Done talking" (a tap on the orbs while the owner talks): what was heard so far is the request, sent now. */
+    fun doneTalking() { scope.launch { va.value?.doneTalking() } }
+
     fun detach(speak: Boolean) {
         brain.value?.detach(speak)
         listenOnce = false
@@ -339,6 +345,9 @@ class Javy(
     /** Opens a session (assistant button, tap on the blob): Jav listens now, no wake word needed. */
     fun wake() {
         val e = va.value ?: return
+        // Tapped to talk while Jav still speaks (owner): its voice stops, the owner talks.
+        brain.value?.stopSpeaking()
+        scope.launch { output.value?.stop() }
         scope.launch {
             if (!e.isRunning) { listenOnce = true; e.start() }
             e.manualWake()

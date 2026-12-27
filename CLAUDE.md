@@ -260,5 +260,20 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   overlay and stops the talk: `Javy.detach(speak = false)`: no more listening, nothing more said, the request's actions finish.
   Javy's own pickers don't count (`Visible.picking`). Only the home screen keeps talking when it's left. The orbs swiped back to
   their edge (up at the top, down at the bottom; the PC popup: up) put it away and let Jav finish out loud, not listening
-  (`detach(speak = true)`). One tap on the orbs while busy: the same, the overlay stays ("Not listening until I'm done · tap
-  again to stop"); a second tap cancels. A power-button hold / wake on Javy's home screen (`Visible.home`) wakes there, no overlay.
+  (`detach(speak = true)`). A tap on the orbs while busy waits 0.5 s (a double tap
+  = cancel). One tap while the owner is talking (words heard) = "done talking": `Javy.doneTalking()` → VA `doneTalking`, the
+  utterance ends now. Otherwise one tap = the same as the swipe, the overlay stays ("Not listening until I'm done · tap again to
+  stop"); a tap once red cancels. A power-button hold / wake on Javy's home screen (`Visible.home`) wakes there, no overlay.
+- **Branding and support** (owner): Settings starts with "Javy, by" + the Codrut Software logo (`Support.kt` `BrandBanner`; the
+  white-letter variant, cropped, 64-colour PNG embedded as base64, decoded by `Pictures.decode`). After 3 days of use
+  (`JavySettings.firstUsedAt`, set on first run) a support banner in Settings (red heart, the ask, "Support the developer" pill →
+  https://go.codrutsoft.com/donate, an X); the phone's home also shows it as the answer card (pills: Support / Not now) while
+  nothing is answered. Schedule (`supportNextAt`): X / Not now = the phone asks again on an open 20 h later, the PC in a random
+  7–14 days; the support pill = 30 days.
+- **Developer page** (owner): 5 taps on the version at the bottom of Settings ("3 more taps…", "2…", "1…", "You're a developer" as
+  Android toasts, `JavyPlatform.toast`; nothing shown on the PC; `JavySettings.developer`) → a row under View logs → Page.DEVELOPER (`Developer.kt`): show the support banner on the next open /
+  reset the 3 days, run any action by hand (device + action from the brain's devices and this Jav, JSON args prefilled from
+  `ActionHints.stringArgs`; `Supervisor.runByHand`, levels and confirmations apply), one-tap ai.tell to each online Jav, the proxy's
+  devices and clients (online dot, platform, actions), the modules' state (Wake / Cancel / Copy), and a switch-off button.
+- Waking by hand (orbs, power button, tray Talk) while Jav still speaks stops its voice first (`Javy.wake` → `Supervisor.stopSpeaking`
+  + output stop; owner). The phone's support card leaves for good on the first wake after the home screen opened (`wokeAt`).

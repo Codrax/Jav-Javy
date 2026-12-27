@@ -96,7 +96,7 @@ val JavyBackground = Color(0xFF0B0B10)
 private val Bg = JavyBackground
 internal val CardBg = Color(0xFF17171F)
 
-enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, IMAGE_MODELS, SPEECH_MODELS, WORKFLOWS, LOGS, ABILITIES, ADVANCED }
+enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, IMAGE_MODELS, SPEECH_MODELS, WORKFLOWS, LOGS, ABILITIES, ADVANCED, DEVELOPER }
 
 /** The dark theme every Javy screen uses. */
 @Composable
@@ -142,6 +142,7 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
                     Page.ABILITIES -> AbilitiesScreen(javy, { go(Page.SETTINGS) }) { e -> javy.send(e); go(if (settingsOnly) Page.SETTINGS else Page.HOME) }
                     Page.LOGS -> LogsScreen(javy) { go(Page.SETTINGS) }
                     Page.ADVANCED -> AdvancedScreen(javy) { go(Page.SETTINGS) }
+                    Page.DEVELOPER -> DeveloperScreen(javy) { go(Page.SETTINGS) }
                     Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it, image = false) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
                     Page.IMAGE_MODELS -> javy.platform.models?.let { ModelsScreen(javy, it, image = true) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
                     Page.SPEECH_MODELS -> SpeechModelsScreen(javy) { go(Page.SETTINGS) }
@@ -151,7 +152,7 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
                 } }
             }
         }
-        val tab = if (current in setOf(Page.MODELS, Page.IMAGE_MODELS, Page.SPEECH_MODELS, Page.LOGS, Page.ABILITIES, Page.ADVANCED)) Page.SETTINGS else current
+        val tab = if (current in setOf(Page.MODELS, Page.IMAGE_MODELS, Page.SPEECH_MODELS, Page.LOGS, Page.ABILITIES, Page.ADVANCED, Page.DEVELOPER)) Page.SETTINGS else current
         if (rail) Row(Modifier.fillMaxSize()) { JavyRail(tabList, tab) { go(it) }; Pages(Modifier.weight(1f).fillMaxHeight()) }
         else Column(Modifier.fillMaxSize()) {
             Pages(Modifier.weight(1f).fillMaxWidth())
@@ -317,8 +318,11 @@ private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomi
             // gets a smaller blob, so the answer and the box still fit.
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val blob = when { maxHeight < 420.dp -> 110.dp; maxHeight < 600.dp -> 160.dp; else -> 240.dp }
+                // The phone opened with nothing answered yet (owner): the support card where the answer goes, when it's due.
+                val phone = javy.platform.kind == "android"
                 JavyPanel(javy, blobTop, Modifier.fillMaxSize().padding(top = if (blobTop) 12.dp else 0.dp), blobSize = blob,
-                    showInput = if (javy.platform.kind == "android") true else null)
+                    showInput = if (phone) true else null,
+                    idleCard = if (phone && Support.due(settings)) ({ SupportCard(javy, Modifier.padding(horizontal = 16.dp)) }) else null)
             }
         }
     }
@@ -436,6 +440,8 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
     val brain by javy.brain.collectAsState()
     val dcm by javy.dcm.collectAsState()
 
+    BrandBanner()
+    SupportBanner(javy)
     if (onCustomize != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).clickable { onCustomize() }.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Blob(0.3f, Phase.IDLE, s.themeColor.asColor(), Modifier.size(44.dp))
@@ -702,10 +708,11 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
             }
             Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
         }
+        // The developer page (owner: "a debug menu under logs … after 5 taps on the version").
+        if (s.developer) PageRow(tr("Developer"), tr("Support banner, run actions, devices, messages to other Javs")) { onModels(Page.DEVELOPER) }
     }
-    // The version (owner: "at the bottom of the settings ui").
-    Text("Javy " + javy.platform.version.ifBlank { "dev" }, color = Color.White.copy(alpha = 0.4f), fontSize = 12.sp,
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp))
+    // The version (owner: "at the bottom of the settings ui"); 5 taps turn on the developer page.
+    Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) { VersionTaps(javy) }
 }
 
 private val LEVELS = listOf(jav.dcm.Levels.OFF to "Disable", jav.dcm.Levels.ASK to "Ask", jav.dcm.Levels.ON to "Enable")
@@ -837,7 +844,7 @@ private fun SpokenLanguages(selected: List<String>, onChange: (List<String>) -> 
 }
 
 @Composable
-private fun Dropdown(options: List<String>, selected: String, label: (String) -> String = { it.uppercase() }, onSelect: (String) -> Unit) {
+internal fun Dropdown(options: List<String>, selected: String, label: (String) -> String = { it.uppercase() }, onSelect: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         OutlinedButton({ open = true }) { Text(label(selected), color = Color.White) }

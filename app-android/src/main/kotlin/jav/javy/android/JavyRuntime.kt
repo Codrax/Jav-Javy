@@ -146,6 +146,13 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
         runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { openUrl("https://www.openstreetmap.org/directions?route=%3B$lat%2C$lon") }
     }
+    override fun toast(text: String) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            lastToast?.cancel()
+            lastToast = android.widget.Toast.makeText(ctx, text, android.widget.Toast.LENGTH_SHORT).also { it.show() }
+        }
+    }
+    private var lastToast: android.widget.Toast? = null
     override fun openUrl(url: String) {
         runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
