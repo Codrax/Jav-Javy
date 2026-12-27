@@ -189,6 +189,8 @@ class Javy(
                 val min = args["minutes"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull() } ?: 2.0
                 quietFor((min.coerceIn(0.25, 1440.0) * 60_000).toLong())
             },
+            // The quiet timer ended early (owner: "you should be able to unmute" the Javs silenced from another one).
+            "app.unquiet" to { _ -> if (_quietUntil.value == 0L) throw IllegalStateException("it wasn't silenced"); endQuiet() },
         ) } }
         // "Listening" off: stop the engine as soon as it exists (the mic is released).
         scope.launch { va.collect { e -> if (e != null && !listensNow) e.stop() } }
