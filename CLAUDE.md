@@ -232,3 +232,10 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Settings → **Clear the conversation after** (owner): Never / 10 min / 30 min / 1 h / 2 h / 5 h / 1 day (the brain's `forgetAfterMin`).
 - "The latest voice note" (owner: "transcribe my latest voice note" after a restart said there were none): `VoiceNotes.lastNote` is the
   note saved this run, else the newest audio file in the voice notes folder. Discard only takes this run's note or one from the last 30 min.
+- **Installer updates redo only what changed** (owner: "does the install.sh re-compile it every time? … pretty slow … on my laptop";
+  "keep a cache in a folder ignored by .gitignore"): stamps in `$SRC/Jav-Javy/.install-cache/` (gitignored): `native` (llama.cpp /
+  whisper.cpp commits, the Brain / VPU native folders and app-desktop build files, Vulkan, CPU + flags, compiler, cmake), `build` (every
+  repo's HEAD + native), `installed` (build + model + app folder + browser). Same native stamp and libraries there = built with
+  `-x :app-desktop:buildNative` (install-linux.sh takes the kept libraries); same build stamp = no compile; same install stamp =
+  "Javy is up to date", the running Javy isn't touched. Gradle runs with `--build-cache` and the repos' build/ folders stay, so only
+  changed modules recompile. Tested with a stand-in gradlew (first / again / module / llama.cpp / GPU off / again).

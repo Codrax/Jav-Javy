@@ -105,7 +105,11 @@ echo "  Into:    $JAVY_HOME  (menu entry in $DATA/applications, command in $BIN)
 [ "$AVX2" = no ] && echo "  Note: no AVX2 on this CPU: the brain will be slow without a GPU."
 echo
 echo "Downloads: the Jav repos + llama.cpp and whisper.cpp sources, the build tools Gradle fetches, and the models"
-echo "(~$(case $MODEL in 4b) echo 3.3 ;; 2b) echo 1.8 ;; *) echo 0.5 ;; esac) GB in all). The build takes 5–20 minutes."
+if [ -x "$APP/bin/javy" ] && [ -d "$SRC/Jav-Javy/.install-cache" ]; then
+    echo "(an update: only what changed is downloaded and rebuilt; nothing new = done in seconds)."
+else
+    echo "(~$(case $MODEL in 4b) echo 3.3 ;; 2b) echo 1.8 ;; *) echo 0.5 ;; esac) GB in all). The build takes 5–20 minutes."
+fi
 ask "Go on?" || { echo "Nothing done."; exit 0; }
 
 # ------------------------------------------------------------------------------------------------ packages
@@ -235,16 +239,53 @@ if [ "$BROWSER" = 1 ]; then
 fi
 
 # ------------------------------------------------------------------------------------------------ build
-step "Compiling Javy (5–20 minutes)"
-GFLAGS=(--no-daemon -q -Pjav.desktopOnly=true)
-[ "$VULKAN" = 0 ] && GFLAGS+=(-Pjav.cpu=true)
-# A fresh native build: the CPU / GPU may have changed since the last one.
-rm -rf "$SRC/Jav-Brain/app-desktop/build/native" "$SRC/Jav-Brain/app-desktop/build/cmake" "$SRC/Jav-VPU/app-desktop/build/native" "$SRC/Jav-VPU/app-desktop/build/cmake"
-(cd "$SRC/Jav-Javy" && ./gradlew "${GFLAGS[@]}" :app-desktop:createDistributable) || die "the build failed (see above)."
+# Updates only redo what changed (owner: "pretty slow to run every time on my laptop"). The cache is the stamps in
+# Jav-Javy/.install-cache (gitignored): what the last build was made from. The builds themselves stay in each repo's
+# build/ folder, so Gradle recompiles only the modules that changed.
+CACHE="$SRC/Jav-Javy/.install-cache"
+mkdir -p "$CACHE"
 BUILT="$SRC/Jav-Javy/app-desktop/build/compose/binaries/main/app/javy"
-[ -x "$BUILT/bin/javy" ] || die "the build left no app at $BUILT."
+LIBS=("$SRC/Jav-Brain/app-desktop/build/native/libjavllama.so" "$SRC/Jav-VPU/app-desktop/build/native/libjavwhisper.so")
+rev() { git -C "$1" rev-parse HEAD 2>/dev/null || echo none; }
+tree() { git -C "$1" rev-parse "HEAD:$2" 2>/dev/null || echo none; }   # one folder's contents, as git sees them
+# llama.cpp / whisper.cpp: rebuilt only when their sources, the native glue, the CPU, the compiler or Vulkan changed.
+NATIVE_STAMP="$(printf '%s\n' "llama $(rev "$SRC/Jav-Brain/native/llama.cpp")" "whisper $(rev "$SRC/Jav-VPU/native/whisper.cpp")" \
+    "brain-native $(tree "$SRC/Jav-Brain" native)" "vpu-native $(tree "$SRC/Jav-VPU" native)" \
+    "brain-gradle $(tree "$SRC/Jav-Brain" app-desktop/build.gradle.kts)" "vpu-gradle $(tree "$SRC/Jav-VPU" app-desktop/build.gradle.kts)" \
+    "vulkan $VULKAN" "cpu $CPU" "flags $(grep -m1 '^flags' /proc/cpuinfo | md5sum | cut -c1-12)" \
+    "cc $( (c++ --version || g++ --version) 2>/dev/null | head -1)" "cmake $(cmake --version | head -1)")"
+# The whole app: every repo as it is now, plus the native stamp.
+BUILD_STAMP="$(for m in "${MODULES[@]}"; do echo "$m $(rev "$SRC/$m")"; done; echo "$NATIVE_STAMP")"
+NATIVE_OK=0
+if [ "$(cat "$CACHE/native" 2>/dev/null)" = "$NATIVE_STAMP" ] && [ -f "${LIBS[0]}" ] && [ -f "${LIBS[1]}" ]; then NATIVE_OK=1; fi
+if [ "$(cat "$CACHE/build" 2>/dev/null)" = "$BUILD_STAMP" ] && [ "$NATIVE_OK" = 1 ] && [ -x "$BUILT/bin/javy" ]; then
+    step "Compiling Javy: nothing changed since the last build"
+else
+    GFLAGS=(--no-daemon -q --build-cache -Pjav.desktopOnly=true)
+    [ "$VULKAN" = 0 ] && GFLAGS+=(-Pjav.cpu=true)
+    if [ "$NATIVE_OK" = 1 ]; then
+        step "Compiling Javy (llama.cpp and whisper.cpp unchanged: kept; a few minutes)"
+        GFLAGS+=(-x :app-desktop:buildNative)   # install-linux.sh takes the kept libraries from the repos
+    else
+        step "Compiling Javy with llama.cpp and whisper.cpp (5–20 minutes)"
+        # A fresh native build: what it was made for changed (or it's the first one).
+        rm -f "$CACHE/native" "$CACHE/build"
+        rm -rf "$SRC/Jav-Brain/app-desktop/build/native" "$SRC/Jav-Brain/app-desktop/build/cmake" "$SRC/Jav-VPU/app-desktop/build/native" "$SRC/Jav-VPU/app-desktop/build/cmake"
+    fi
+    rm -f "$CACHE/build"   # written only once the build worked
+    (cd "$SRC/Jav-Javy" && ./gradlew "${GFLAGS[@]}" :app-desktop:createDistributable) || die "the build failed (see above)."
+    [ -x "$BUILT/bin/javy" ] || die "the build left no app at $BUILT."
+    [ -f "${LIBS[0]}" ] && [ -f "${LIBS[1]}" ] || die "the build left no llama.cpp / whisper.cpp libraries."
+    echo "$NATIVE_STAMP" > "$CACHE/native"
+    echo "$BUILD_STAMP" > "$CACHE/build"
+fi
 
 # ------------------------------------------------------------------------------------------------ install
+# Nothing new and already installed this way: done, the running Javy keeps running.
+INSTALL_STAMP="$(echo "$BUILD_STAMP"; echo "model $MODEL $MODEL_FILE"; echo "app $APP"; echo "browser $BROWSER")"
+if [ "$(cat "$CACHE/installed" 2>/dev/null)" = "$INSTALL_STAMP" ] && [ -x "$APP/bin/javy" ]; then
+    bold ""; bold "Javy is up to date."; echo "  Nothing changed since the last install."; exit 0
+fi
 step "Installing"
 if [ -x "$APP/bin/javy" ]; then   # an update: close the running Javy first
     "$APP/bin/javy" --quit >/dev/null 2>&1 || true
@@ -257,6 +298,7 @@ if [ "$MODEL" = none ] && [ ! -f "$CONF/brain.json" ]; then
     mkdir -p "$CONF"; echo '{"model": {"offload": "on"}}' > "$CONF/brain.json"
 fi
 mkdir -p "$BIN"; ln -sfn "$APP/bin/javy" "$BIN/javy"   # install-linux.sh links ~/.local/bin; JAVY_BIN may point elsewhere
+echo "$INSTALL_STAMP" > "$CACHE/installed"
 
 bold ""
 bold "Javy is installed."

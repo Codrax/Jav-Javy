@@ -3,7 +3,7 @@ Javy for Linux
 
 Jav, a local-first voice assistant, built on your own PC.
 
-  ./install.sh        install, or update an installed Javy
+  ./install.sh        install, or update an installed Javy (updates rebuild only what changed; nothing new = seconds)
   ./uninstall.sh      remove it (your settings stay; --purge removes them too)
 
 install.sh:
