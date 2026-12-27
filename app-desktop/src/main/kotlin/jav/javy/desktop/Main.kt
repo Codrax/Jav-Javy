@@ -181,7 +181,8 @@ fun main(args: Array<String>) {
     val sttLog = mutableListOf<String>()
     val stt = jav.vpu.IdleSpeechToText({
         val whisper = whisperFile(sttConfig)
-        if (whisper.isFile) WhisperSpeechToText.open(whisper.absolutePath) { sttLog += it } else MissingSpeechToText("model not found: $whisper")
+        // The GPU (Vulkan build) unless the processor is set to "cpu" (owner: large-v3-turbo on the GPU).
+        if (whisper.isFile) WhisperSpeechToText.open(whisper.absolutePath, accelerator = sttConfig.processor != "cpu") { sttLog += it } else MissingSpeechToText("model not found: $whisper")
     }, vpuCfg.unloadAfterMin * 60_000L, System::currentTimeMillis).also { it.load() }
     val vpu = VpuEngine(vpuCfg, stt, (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 8), System::currentTimeMillis)
     scope.launch { vpu.logEvents.collect { log("vpu", it.level.name, it.message) } }
@@ -280,6 +281,7 @@ fun main(args: Array<String>) {
                 jav.javy.ProxyTrust::ask)
         override fun saveSettings(s: JavySettings) = save(settingsFile, JavySettings.serializer(), s)
         override fun saveVa(c: VaConfig) = save(vaFile, VaConfig.serializer(), c)
+        override val speechModels get() = jav.vpu.speechModels(File(root, "Jav-VPU/models/whisper").list()?.toList().orEmpty())
         override fun saveVpu(c: VpuConfig) {
             save(vpuFile, VpuConfig.serializer(), c)
             // Other languages need the other model: the next transcription loads it.

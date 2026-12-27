@@ -196,3 +196,9 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   hand, none by itself) and Runs by itself (Off / At times / When Jav starts / When I come back; at times: words read like
   the brain does, or the picker: every N minutes / every N hours / days + times / custom cron) (`WorkflowAuto.kt`). A
   scheduled run brings Javy on screen like a background job.
+- Model pages (owner: "separate pages, the brain models, image models and the whisper models. It's all too crammed"):
+  Settings → Brain → Brain models (Page.MODELS) and Image models (Page.IMAGE_MODELS, only when the catalog has vision
+  files), Speech recognition → Speech models (Page.SPEECH_MODELS, `JavyPlatform.speechModels`: the Whisper files on the
+  device; a tap sets VpuConfig.model, the next sentence loads it). `PageRow` is the row that opens a page.
+- install-linux.sh links every Whisper model in Jav-VPU/models/whisper and copies libjavwhisper / libjavllama from the
+  repos' build/native when the built app has none (a `-x :app-desktop:buildNative` build: speech didn't load).

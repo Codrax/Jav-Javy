@@ -17,6 +17,12 @@ mkdir -p "$target/data"
 rsync -a --delete --exclude /data "$built/" "$target/"
 # Only the installed native libraries ($APPDIR/resources), not the build machine's folders.
 sed -i 's|^java-options=-Djava.library.path=.*|java-options=-Djava.library.path=$APPDIR/resources|' "$target/lib/app/javy.cfg"
+# A build made with -x :app-desktop:buildNative carries no native libraries: take the repos' (or speech and the brain
+# fail to load: "no javwhisper in java.library.path").
+mkdir -p "$target/lib/app/resources"
+for lib in "$jav/Jav-VPU/app-desktop/build/native/libjavwhisper.so" "$jav/Jav-Brain/app-desktop/build/native/libjavllama.so"; do
+    [ -e "$target/lib/app/resources/$(basename "$lib")" ] || { [ -e "$lib" ] && cp -f "$lib" "$target/lib/app/resources/"; } || true
+done
 
 link() {   # link <source> <dest>: a hard link, else a copy; skips what's missing
     local src="$1" dst="$2"
@@ -27,8 +33,10 @@ link() {   # link <source> <dest>: a hard link, else a copy; skips what's missin
 }
 d="$target/data"
 link "$jav/Jav-VPU-VoiceActivation/models"                     "$d/Jav-VPU-VoiceActivation/models"
-for w in ggml-base.en-q8_0.bin ggml-base-q8_0.bin; do
-    link "$jav/Jav-VPU/models/whisper/$w"                        "$d/Jav-VPU/models/whisper/$w"
+# Every Whisper model in the repo (Settings → Speech models picks one; hard links cost no space).
+for w in "$jav"/Jav-VPU/models/whisper/ggml-*.bin; do
+    case "$w" in *for-tests*) continue ;; esac
+    [ -e "$w" ] && link "$w" "$d/Jav-VPU/models/whisper/$(basename "$w")"
 done
 link "$jav/Jav-Output/models/kokoro-int8-multi-lang-v1_0"      "$d/Jav-Output/models/kokoro-int8-multi-lang-v1_0"
 # The headless Chromium the brain reads hard pages with (Jav-Brain/scripts/fetch-chromium.sh), when fetched.

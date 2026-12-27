@@ -117,6 +117,7 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
         jav.brain.ModelStore(jav.brain.android.BrainHolder.modelDir(ctx), if (npu) "android-npu" else "android")
     }
     override val vpuProcessors by lazy { VpuHolder.processors(ctx) }
+    override val speechModels get() = VpuHolder.speechModels(ctx)
     override fun setAppLanguage(code: String) = AppLanguage.set(ctx, code)
     override fun restartVpu() { Thread { VpuHolder.restart(ctx) }.start() }
 

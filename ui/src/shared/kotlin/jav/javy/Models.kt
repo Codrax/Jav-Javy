@@ -40,6 +40,7 @@ import jav.brain.ModelDownload
 import jav.brain.ModelEntry
 import jav.brain.ModelRow
 import jav.brain.ModelStore
+import jav.vpu.modelFile
 
 /** Material's "download" (only the core icons are bundled). */
 private val DownloadIcon = materialIcon("Download") {
@@ -66,7 +67,8 @@ private fun gb(bytes: Long) = if (bytes <= 0) "" else "%.1f GB".format(bytes / 1
  * from a URL ("Custom"). Download / delete icons on the right; tapping an installed one makes it the active model.
  */
 @Composable
-internal fun ModelsScreen(javy: Javy, store: ModelStore, onBack: () -> Unit) = Screen("Models", onBack) {
+internal fun ModelsScreen(javy: Javy, store: ModelStore, image: Boolean, onBack: () -> Unit) =
+    Screen(if (image) "Image models" else "Brain models", onBack) {
     val brain by javy.brain.collectAsState()
     val tick by javy.configTick.collectAsState()
     val storeTick by store.tick.collectAsState()
@@ -94,6 +96,16 @@ internal fun ModelsScreen(javy: Javy, store: ModelStore, onBack: () -> Unit) = S
             onCancel = { store.cancel(r.entry) }, onDelete = { deleting = r.entry })
     }
 
+    // Image models (owner: their own page): what lets Jav look at pictures, beside the brain model.
+    if (image) {
+        val vision = remember(storeTick, downloads.keys) { store.visionRows() }
+        Text(tr("Lets Jav look at pictures and the screen. Used with the brain model it was made for."),
+            color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        Section("Image models") { list(vision) }
+        deleting?.let { e -> DeleteDialog(e, false, store) { deleting = null } }
+        return@Screen
+    }
+
     val built = rows.filter { !it.entry.custom }
     // No model (owner): Jav loads nothing and answers "No model selected".
     Section("None") {
@@ -108,8 +120,6 @@ internal fun ModelsScreen(javy: Javy, store: ModelStore, onBack: () -> Unit) = S
     }
     Section("Recommended") { list(built.take(1)) }
     if (built.size > 1) Section("Alternatives") { list(built.drop(1)) }
-    val vision = remember(storeTick, downloads.keys) { store.visionRows() }
-    if (vision.isNotEmpty()) Section("Image model") { list(vision) }
     val custom = rows.filter { it.entry.custom }
     Section("Custom") {
         list(custom)
@@ -129,12 +139,46 @@ internal fun ModelsScreen(javy: Javy, store: ModelStore, onBack: () -> Unit) = S
         }
     }
 
-    deleting?.let { e ->
-        AlertDialog(onDismissRequest = { deleting = null },
-            title = { Text(tr("Delete {0}?", e.name)) },
-            text = { Text(if (e.file == active) tr("This is the model in use: Jav can't think until you pick another one.") else tr("Frees {0}.", gb(store.file(e).length()).ifBlank { tr("its space") })) },
-            confirmButton = { TextButton({ store.delete(e); deleting = null }) { Text(tr("Delete")) } },
-            dismissButton = { TextButton({ deleting = null }) { Text(tr("Cancel")) } })
+    deleting?.let { e -> DeleteDialog(e, e.file == active, store) { deleting = null } }
+}
+
+@Composable
+private fun DeleteDialog(e: ModelEntry, inUse: Boolean, store: ModelStore, close: () -> Unit) =
+    AlertDialog(onDismissRequest = close,
+        title = { Text(tr("Delete {0}?", e.name)) },
+        text = { Text(if (inUse) tr("This is the model in use: Jav can't think until you pick another one.") else tr("Frees {0}.", gb(store.file(e).length()).ifBlank { tr("its space") })) },
+        confirmButton = { TextButton({ store.delete(e); close() }) { Text(tr("Delete")) } },
+        dismissButton = { TextButton(close) { Text(tr("Cancel")) } })
+
+/** "large-v3-turbo", "base (English only)" */
+internal fun speechModelLabel(path: String) = jav.vpu.speechModelName(path).replace("(English only)", tr("(English only)"))
+
+/**
+ * Speech models (owner: "select which model to use in the settings", on a page of its own): the Whisper models on this
+ * device, smallest first. Tapping one makes it the model; the next sentence loads it.
+ */
+@Composable
+internal fun SpeechModelsScreen(javy: Javy, onBack: () -> Unit) = Screen("Speech models", onBack) {
+    val e = javy.vpu.collectAsState().value ?: return@Screen
+    val vpu by e.config.collectAsState()
+    val models = remember { javy.platform.speechModels }
+    val current = vpu.modelFile.takeIf { it in models } ?: vpu.model
+    Text(tr("Bigger models hear better but take longer. English-only ones can't hear other languages."),
+        color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+    Section("Speech models") {
+        models.forEach { m ->
+            val active = m == current
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .background(if (active) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+                .clickable {
+                    if (!active) { val c = vpu.copy(model = m); e.updateConfig(c); javy.platform.saveVpu(c); javy.platform.restartVpu() }
+                }
+                .padding(start = 10.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Check, null, tint = if (active) Color(0xFF8E7CF0) else Color.Transparent, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(speechModelLabel(m), color = Color.White, fontSize = 15.sp)
+            }
+        }
     }
 }
 

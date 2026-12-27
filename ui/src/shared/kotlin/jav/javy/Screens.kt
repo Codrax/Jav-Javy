@@ -95,7 +95,7 @@ val JavyBackground = Color(0xFF0B0B10)
 private val Bg = JavyBackground
 internal val CardBg = Color(0xFF17171F)
 
-enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, WORKFLOWS, LOGS }
+enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, IMAGE_MODELS, SPEECH_MODELS, WORKFLOWS, LOGS }
 
 /** The dark theme every Javy screen uses. */
 @Composable
@@ -131,21 +131,23 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
             })) {
                 if (current == Page.HOME && !settingsOnly) Home(javy, blobTopOverride ?: (settings.blobPosition == "top"), { go(Page.SETTINGS) }, { go(Page.CUSTOMIZE) }, toWorkflows, icons = !tabs)
                 else Box(Modifier.fillMaxSize().safeDrawingPadding()) { when (current) {
-                    Page.HOME -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }, toWorkflows) { go(Page.LOGS) }
+                    Page.HOME -> SettingsScreen(javy, null, { p -> go(p) }, { go(Page.CUSTOMIZE) }, toWorkflows) { go(Page.LOGS) }
                     Page.SETTINGS -> when {
-                        settingsOnly -> SettingsScreen(javy, null, { go(Page.MODELS) }, { go(Page.CUSTOMIZE) }, toWorkflows) { go(Page.LOGS) }
-                        tabs -> SettingsScreen(javy, null, { go(Page.MODELS) }) { go(Page.LOGS) }
-                        else -> SettingsScreen(javy, { go(Page.HOME) }, { go(Page.MODELS) }) { go(Page.LOGS) }
+                        settingsOnly -> SettingsScreen(javy, null, { p -> go(p) }, { go(Page.CUSTOMIZE) }, toWorkflows) { go(Page.LOGS) }
+                        tabs -> SettingsScreen(javy, null, { p -> go(p) }) { go(Page.LOGS) }
+                        else -> SettingsScreen(javy, { go(Page.HOME) }, { p -> go(p) }) { go(Page.LOGS) }
                     }
                     Page.LOGS -> LogsScreen(javy) { go(Page.SETTINGS) }
-                    Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
+                    Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it, image = false) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
+                    Page.IMAGE_MODELS -> javy.platform.models?.let { ModelsScreen(javy, it, image = true) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
+                    Page.SPEECH_MODELS -> SpeechModelsScreen(javy) { go(Page.SETTINGS) }
                     Page.CUSTOMIZE -> CustomizeScreen(javy, if (tabs) null else ({ go(if (settingsOnly) Page.SETTINGS else Page.HOME) }))
                     // The phone goes home to show the run (owner).
                     Page.WORKFLOWS -> WorkflowsScreen(javy, if (tabs) null else ({ go(workflowsBack.takeIf { it != Page.WORKFLOWS } ?: Page.HOME) })) { if (tabs) go(Page.HOME) }
                 } }
             }
         }
-        val tab = if (current == Page.MODELS || current == Page.LOGS) Page.SETTINGS else current
+        val tab = if (current in setOf(Page.MODELS, Page.IMAGE_MODELS, Page.SPEECH_MODELS, Page.LOGS)) Page.SETTINGS else current
         if (rail) Row(Modifier.fillMaxSize()) { JavyRail(tabList, tab) { go(it) }; Pages(Modifier.weight(1f).fillMaxHeight()) }
         else Column(Modifier.fillMaxSize()) {
             Pages(Modifier.weight(1f).fillMaxWidth())
@@ -413,7 +415,7 @@ internal fun Choice(options: List<Pair<String, String>>, selected: String, onSel
 }
 
 @Composable
-private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Unit = {}, onCustomize: (() -> Unit)? = null,
+private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -> Unit = {}, onCustomize: (() -> Unit)? = null,
                            onWorkflows: (() -> Unit)? = null, onLogs: () -> Unit = {}) = Screen("Settings", onBack) {
     val s by javy.settings.collectAsState()
     val vaEngine by javy.va.collectAsState()
@@ -485,6 +487,8 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                     if (p != vpu.processor) { val c = vpu.copy(processor = p); javy.platform.saveVpu(c); javy.platform.restartVpu() }
                 }
             }
+            if (javy.platform.speechModels.size > 1)
+                PageRow(tr("Speech models"), speechModelLabel(vpu.modelFile)) { onModels(Page.SPEECH_MODELS) }
             SwitchRow("Faster finals", "Quicker, a bit less accurate", vpu.fastFinals) { on ->
                 val c = vpu.copy(fastFinals = on); e.updateConfig(c); javy.platform.saveVpu(c)
             }
@@ -520,13 +524,12 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
         val cfg = remember(tick, b) { b.config }
         Section("Brain") {
             var processor by remember(cfg) { mutableStateOf(cfg.model.processor) }
-            if (javy.platform.models != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onModels() }.padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(tr("Models"), color = Color.White, fontSize = 16.sp)
-                    Text(if (cfg.model.kind == "none") tr("No model") else b.llm.name, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
-                }
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
+            // Owner: "make it separate pages, the brain models, image models and the whisper models. It's all too crammed".
+            javy.platform.models?.let { store ->
+                PageRow(tr("Brain models"), if (cfg.model.kind == "none") tr("No model") else b.llm.name) { onModels(Page.MODELS) }
+                val images = remember(tick) { store.visionRows() }
+                if (images.isNotEmpty()) PageRow(tr("Image models"),
+                    images.firstOrNull { it.installed }?.entry?.name ?: tr("None installed")) { onModels(Page.IMAGE_MODELS) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(tr("Processor"), color = Color.White, fontSize = 16.sp)
@@ -840,15 +843,27 @@ private fun SpokenLanguages(selected: List<String>, onChange: (List<String>) -> 
 }
 
 @Composable
-private fun Dropdown(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+private fun Dropdown(options: List<String>, selected: String, label: (String) -> String = { it.uppercase() }, onSelect: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton({ open = true }) { Text(selected.uppercase(), color = Color.White) }
+        OutlinedButton({ open = true }) { Text(label(selected), color = Color.White) }
         DropdownMenu(open, { open = false }) {
-            options.forEach { o -> DropdownMenuItem({ Text(o.uppercase()) }, { onSelect(o); open = false }) }
+            options.forEach { o -> DropdownMenuItem({ Text(label(o)) }, { onSelect(o); open = false }) }
         }
     }
 }
+
+/** A row that opens another page: title, what's chosen there, an arrow. */
+@Composable
+private fun PageRow(title: String, sub: String, onClick: () -> Unit) =
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 16.sp)
+            if (sub.isNotBlank()) Text(sub, color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+        }
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
+    }
 
 // ---------------------------------------------------------------------------------------------------- Customize
 

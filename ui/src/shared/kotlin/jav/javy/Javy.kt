@@ -38,6 +38,8 @@ interface JavyPlatform {
     fun saveVa(c: VaConfig)
     fun saveVpu(c: VpuConfig)
     fun saveOutput(c: jav.output.OutputConfig) {}
+    /** The speech models on this device (VpuConfig.model values); empty = no choice. */
+    val speechModels: List<String> get() = emptyList()
     /** Where speech recognition may run ("auto", "npu", "cpu"); empty = no choice (the PC). */
     val vpuProcessors: List<String> get() = emptyList()
     /** The app's language changed in Settings (Android: also Android's own per-app language). "" = the system's. */
