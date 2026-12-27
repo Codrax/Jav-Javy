@@ -479,8 +479,8 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
         val vpu by e.config.collectAsState()
         Section("Speech recognition") {
             // Its own processor, apart from the brain's: speech on the NPU and the brain on the CPU works, or the reverse.
-            if (javy.platform.vpuProcessors.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Processor"), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            if (javy.platform.vpuProcessors.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr("Processor"), color = Color.White, fontSize = 16.sp)
                 Dropdown(javy.platform.vpuProcessors, vpu.processor) { p ->
                     if (p != vpu.processor) { val c = vpu.copy(processor = p); javy.platform.saveVpu(c); javy.platform.restartVpu() }
                 }
@@ -488,8 +488,8 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
             SwitchRow("Faster finals", "Quicker, a bit less accurate", vpu.fastFinals) { on ->
                 val c = vpu.copy(fastFinals = on); e.updateConfig(c); javy.platform.saveVpu(c)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Spoken languages"), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr("Spoken languages"), color = Color.White, fontSize = 16.sp)
                 SpokenLanguages(vpu.languages) { ls ->
                     val c = vpu.copy(language = ls.joinToString(","))
                     val newModel = c.modelFile != vpu.modelFile
@@ -528,8 +528,8 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: () -> Un
                 }
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Processor"), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tr("Processor"), color = Color.White, fontSize = 16.sp)
                 Dropdown(javy.platform.processors, processor) { processor = it }
             }
             SaveButton(processor != cfg.model.processor, "Save & reload") {
@@ -823,7 +823,8 @@ private fun SpokenLanguages(selected: List<String>, onChange: (List<String>) -> 
     val on = selected.ifEmpty { listOf("en") }
     Box {
         OutlinedButton({ open = true }) {
-            Text(on.joinToString(", ") { c -> SPOKEN.firstOrNull { it.first == c }?.second?.let(::tr) ?: c.uppercase() }, color = Color.White, maxLines = 1)
+            Text(on.joinToString(", ") { c -> SPOKEN.firstOrNull { it.first == c }?.second?.let(::tr) ?: c.uppercase() }, color = Color.White, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         DropdownMenu(open, { open = false }) {
             SPOKEN.forEach { (code, name) ->

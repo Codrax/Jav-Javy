@@ -225,11 +225,11 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
         var open by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { lists = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { jav.dcm.android.TasksOrg.writableLists(ctx) } }
         if (lists.isEmpty()) return
-        Row(Modifier.fillMaxWidth().then(androidx.compose.foundation.layout.PaddingValues(start = 12.dp).let { Modifier.padding(it) }), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(tr("New tasks go to"), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.weight(1f))
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(start = 12.dp)) {
+            Text(tr("New tasks go to"), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
             androidx.compose.foundation.layout.Box {
-                androidx.compose.material3.TextButton({ open = true }) {
-                    Text(lists.firstOrNull { it.id == chosen }?.title ?: tr("The list I use most"), color = Color.White)
+                androidx.compose.material3.TextButton({ open = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 4.dp)) {
+                    Text(lists.firstOrNull { it.id == chosen }?.title ?: tr("The list I use most") + "  ▾", color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
                 androidx.compose.material3.DropdownMenu(open, { open = false }) {
                     androidx.compose.material3.DropdownMenuItem({ Text(tr("The list I use most")) }, { chosen = 0L; jav.dcm.android.TasksOrg.setDefaultList(ctx, 0L); open = false })
@@ -247,11 +247,11 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
         var open by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { cals = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { jav.dcm.android.PhoneCalendar.writableCalendars(ctx) } }
         if (cals.isEmpty()) return
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(tr("New events go to"), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.weight(1f))
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(start = 12.dp)) {
+            Text(tr("New events go to"), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
             androidx.compose.foundation.layout.Box {
-                androidx.compose.material3.TextButton({ open = true }) {
-                    Text(cals.firstOrNull { it.id == chosen }?.name ?: tr("The main calendar"), color = Color.White)
+                androidx.compose.material3.TextButton({ open = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 4.dp)) {
+                    Text(cals.firstOrNull { it.id == chosen }?.name ?: tr("The main calendar") + "  ▾", color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
                 androidx.compose.material3.DropdownMenu(open, { open = false }) {
                     androidx.compose.material3.DropdownMenuItem({ Text(tr("The main calendar")) }, { chosen = 0L; jav.dcm.android.PhoneCalendar.setDefaultCalendar(ctx, 0L); open = false })
@@ -270,11 +270,11 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
         var open by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { lists = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { jav.dcm.android.PhoneContacts.lists(ctx).map { it.first } }.getOrDefault(emptyList()) } }
         if (lists.isEmpty()) return
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(tr("New contacts go to"), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, modifier = Modifier.weight(1f))
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(start = 12.dp)) {
+            Text(tr("New contacts go to"), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
             androidx.compose.foundation.layout.Box {
-                androidx.compose.material3.TextButton({ open = true }) {
-                    Text(lists.firstOrNull { it.key == chosen }?.label ?: tr("The list I use most"), color = Color.White)
+                androidx.compose.material3.TextButton({ open = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 4.dp)) {
+                    Text(lists.firstOrNull { it.key == chosen }?.label ?: tr("The list I use most") + "  ▾", color = Color.White, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
                 androidx.compose.material3.DropdownMenu(open, { open = false }) {
                     androidx.compose.material3.DropdownMenuItem({ Text(tr("The list I use most")) }, { chosen = ""; jav.dcm.android.PhoneContacts.setDefaultList(ctx, ""); open = false })
