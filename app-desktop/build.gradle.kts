@@ -48,7 +48,7 @@ compose.desktop {
             appResourcesRootDir.set(nativeResources)
             targetFormats(TargetFormat.Deb)   // Windows skipped for now (owner)
             packageName = "javy"
-            packageVersion = "0.2.0"
+            packageVersion = "0.2.1"
             // suggestRuntimeModules + what jdeps misses (TLS curves, reflection, the HTTP client).
             modules("java.management", "jdk.management", "java.desktop", "java.instrument", "java.sql", "jdk.security.auth",
                 "jdk.unsupported", "jdk.crypto.ec", "java.net.http", "java.naming", "jdk.zipfs")
