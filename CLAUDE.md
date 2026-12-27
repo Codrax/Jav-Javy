@@ -270,7 +270,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   (`JavySettings.firstUsedAt`, set on first run) a support banner in Settings (red heart, the ask, "Support me" pill →
   https://go.codrutsoft.com/donate, an X); the phone's home also shows it as the answer card (pills: Support / Not now) while
   nothing is answered. Schedule (`supportNextAt`): X / Not now = the phone asks again on an open 20 h later, the PC in a random
-  7–14 days; the support pill = 30 days.
+  7–14 days; the support pill = 30 days. The phone's overlay shows the same card while it's due, from the wake (while you talk)
+  until the answer's card appears. The card's "Not now" is its own (`supportCardNextAt`): Settings' banner stays.
 - **Developer page** (owner): 5 taps on the version at the bottom of Settings ("3 more taps…", "2…", "1…", "You're a developer" as
   Android toasts, `JavyPlatform.toast`; nothing shown on the PC; `JavySettings.developer`) → a row under View logs → Page.DEVELOPER (`Developer.kt`): show the support banner on the next open /
   reset the 3 days, run any action by hand (device + action from the brain's devices and this Jav, JSON args prefilled from

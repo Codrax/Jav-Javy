@@ -32,6 +32,8 @@ data class JavySettings(
     val firstUsedAt: Long = 0,
     /** The support banners stay away until then (an X or the support pill pushed it on). */
     val supportNextAt: Long = 0,
+    /** The same for the card on the phone's home screen and overlay: its own "Not now" (owner: it mustn't hide Settings' banner). */
+    val supportCardNextAt: Long = 0,
     /** The developer page is on (5 taps on the version at the bottom of Settings). */
     val developer: Boolean = false,
 )

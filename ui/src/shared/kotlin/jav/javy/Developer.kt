@@ -54,9 +54,9 @@ internal fun DeveloperScreen(javy: Javy, onBack: () -> Unit) = Screen("Developer
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({
                 // Due from now on: the next app open shows it (the phone's home card too), Settings at once.
-                javy.updateSettings { it.copy(firstUsedAt = System.currentTimeMillis() - 4 * 24 * 3600_000L, supportNextAt = 0) }
+                javy.updateSettings { it.copy(firstUsedAt = System.currentTimeMillis() - 4 * 24 * 3600_000L, supportNextAt = 0, supportCardNextAt = 0) }
             }) { Text(tr("Show it on the next open"), color = Color.White) }
-            OutlinedButton({ javy.updateSettings { it.copy(firstUsedAt = System.currentTimeMillis(), supportNextAt = 0) } }) {
+            OutlinedButton({ javy.updateSettings { it.copy(firstUsedAt = System.currentTimeMillis(), supportNextAt = 0, supportCardNextAt = 0) } }) {
                 Text(tr("Reset the 3 days"), color = Color.White)
             }
         }

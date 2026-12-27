@@ -57,7 +57,16 @@ object Support {
     fun due(s: JavySettings, now: Long = System.currentTimeMillis()) =
         s.firstUsedAt > 0 && now >= s.firstUsedAt + 3 * DAY && now >= s.supportNextAt
 
-    /** The X (or "Not now"): the phone asks again on an app open a day later; the PC in 7 to 14 days. */
+    /** The home screen's / overlay's card: due like the banner, with its own "Not now". */
+    fun cardDue(s: JavySettings, now: Long = System.currentTimeMillis()) =
+        s.firstUsedAt > 0 && now >= s.firstUsedAt + 3 * DAY && now >= s.supportCardNextAt
+
+    /** The card's "Not now": the card only (owner), back on an open a day later. */
+    fun dismissCard(javy: Javy) {
+        javy.updateSettings { it.copy(supportCardNextAt = System.currentTimeMillis() + 20 * 3600_000L) }
+    }
+
+    /** Settings' X (or "Not now"): the phone asks again on an app open a day later; the PC in 7 to 14 days. */
     fun dismiss(javy: Javy) {
         val now = System.currentTimeMillis()
         val wait = if (javy.platform.kind == "android") 20 * 3600_000L else (7 * DAY..14 * DAY).random()
@@ -66,7 +75,8 @@ object Support {
 
     /** The support pill: the page opens, and it's left alone for a month. */
     fun supported(javy: Javy) {
-        javy.updateSettings { it.copy(supportNextAt = System.currentTimeMillis() + 30 * DAY) }
+        val until = System.currentTimeMillis() + 30 * DAY
+        javy.updateSettings { it.copy(supportNextAt = until, supportCardNextAt = until) }
     }
 
     /** The first time Javy runs: when the 3 days start. */
@@ -143,7 +153,7 @@ private fun SupportPill(javy: Javy, onLight: Boolean) {
 /** Heart, the ask, then the pills, all on the left (owner): the Settings banner and the phone's home card. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun SupportBody(javy: Javy, onLight: Boolean) {
+private fun SupportBody(javy: Javy, onLight: Boolean, onNotNow: () -> Unit) {
     val ink = if (onLight) Color(0xFF15151C) else Color.White
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -155,7 +165,7 @@ private fun SupportBody(javy: Javy, onLight: Boolean) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SupportPill(javy, onLight)
             Box(Modifier.clip(RoundedCornerShape(50)).background(if (onLight) Color(0xFFF0F1F5) else Color.White.copy(alpha = 0.08f))
-                .clickable { Support.dismiss(javy) }.padding(horizontal = 14.dp, vertical = 8.dp)) { Text(tr("Not now"), color = ink, fontSize = 14.sp) }
+                .clickable { onNotNow() }.padding(horizontal = 14.dp, vertical = 8.dp)) { Text(tr("Not now"), color = ink, fontSize = 14.sp) }
         }
     }
 }
@@ -166,7 +176,7 @@ fun SupportBanner(javy: Javy) {
     val s by javy.settings.collectAsState()
     if (!Support.due(s)) return
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg)) {
-        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 40.dp, top = 16.dp, bottom = 16.dp)) { SupportBody(javy, onLight = false) }
+        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 40.dp, top = 16.dp, bottom = 16.dp)) { SupportBody(javy, onLight = false) { Support.dismiss(javy) } }
         IconButton({ Support.dismiss(javy) }, Modifier.align(Alignment.TopEnd)) {
             Icon(Icons.Filled.Close, tr("Close"), tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
         }
@@ -177,6 +187,6 @@ fun SupportBanner(javy: Javy) {
 @Composable
 fun SupportCard(javy: Javy, modifier: Modifier = Modifier) {
     Surface(modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(18.dp, RoundedCornerShape(24.dp)), shape = RoundedCornerShape(24.dp), color = Color.White) {
-        Box(Modifier.padding(18.dp)) { SupportBody(javy, onLight = true) }
+        Box(Modifier.padding(18.dp)) { SupportBody(javy, onLight = true) { Support.dismissCard(javy) } }
     }
 }

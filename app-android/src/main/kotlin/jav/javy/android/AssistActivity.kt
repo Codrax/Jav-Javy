@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -160,7 +161,9 @@ class AssistActivity : ComponentActivity() {
                         transformOrigin = TransformOrigin(0.5f, if (top) 0f else 1f)
                     }) {
                         JavyPanel(javy, top, Modifier.fillMaxSize().safeDrawingPadding(), blobSize = 190.dp, onDark = true, onlyRecent = true,
-                            onSwipeAway = { swipeAway() })
+                            onSwipeAway = { swipeAway() },
+                            // The support ask, while it's due, until the answer's card shows (owner).
+                            idleCard = if (jav.javy.Support.cardDue(s)) ({ jav.javy.SupportCard(javy, Modifier.padding(horizontal = 16.dp)) }) else null)
                     }
                     jav.javy.ProxyCertDialog(javy)
                     jav.javy.ActionConfirmDialog()

@@ -230,8 +230,11 @@ fun JavyPanel(
         }
     }
     val card = @Composable {
-        // Gone for good once Jav wakes (a tap, the wake word, the power button) or hears anything (owner).
-        if (idleCard != null && wokeAt == shownSince && phase != Phase.LISTENING && phase != Phase.THINKING && !(turn != null && recent) && said == null) idleCard()
+        // Home: gone for good once Jav wakes (a tap, the wake word, the power button) or hears anything (owner). The overlay
+        // (owner: "before the white box appears, like when you talk to it"): there while you talk, until the answer's card shows.
+        val idleNow = if (onlyRecent) !(turn != null && recent)
+            else wokeAt == shownSince && phase != Phase.LISTENING && phase != Phase.THINKING && !(turn != null && recent) && said == null
+        if (idleCard != null && idleNow) idleCard()
         AnimatedVisibility(turn != null && recent, enter = fadeIn() + slideInVertically { if (blobTop) -it / 4 else it / 4 },
             exit = fadeOut() + slideOutVertically()) {
             turn?.let { t ->

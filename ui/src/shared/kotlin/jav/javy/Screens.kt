@@ -322,7 +322,7 @@ private fun Home(javy: Javy, blobTop: Boolean, onSettings: () -> Unit, onCustomi
                 val phone = javy.platform.kind == "android"
                 JavyPanel(javy, blobTop, Modifier.fillMaxSize().padding(top = if (blobTop) 12.dp else 0.dp), blobSize = blob,
                     showInput = if (phone) true else null,
-                    idleCard = if (phone && Support.due(settings)) ({ SupportCard(javy, Modifier.padding(horizontal = 16.dp)) }) else null)
+                    idleCard = if (phone && Support.cardDue(settings)) ({ SupportCard(javy, Modifier.padding(horizontal = 16.dp)) }) else null)
             }
         }
     }
