@@ -184,3 +184,10 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Workflows page (owner): a spinner while it loads; the last list read is kept (`JavySettings.workflowCache`) and shown at once.
   The Workflows tab / row / home icon hide when no workflows server is linked AND that cache is empty (`Javy.workflowsShown`).
 - No proxy (owner): Customize edits the brain's local personality and facts (`Supervisor.localKnowledge`).
+- **Linux installer** (owner: "detect PC specs & distro, install all dependencies, compile it, install it for the current user"):
+  `installer/install.sh` + `uninstall.sh` + README.txt, packed by `scripts/pack-installer.sh` into
+  build/javy-installer-linux.tar.gz. apt / pacman / dnf / zypper (sudo only there; GPU and device-control packages best-effort),
+  any JDK (Gradle provisions 21), repos side by side in ~/.local/share/javy/src (JAVY_REPOS overrides the clone base), models
+  (2B or 4B by RAM), `-Pjav.desktopOnly=true` (every module's settings leave out the Android modules: no SDK / NDK needed),
+  then install-linux.sh into ~/.local/share/javy/app (JAVY_MODEL = the installer's pick). Tested on CachyOS from local clones
+  (Vulkan build, ~3 min); not on the other distros. `--quit` / uninstall close *any* running Javy of the user (one per user).

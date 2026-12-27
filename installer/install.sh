@@ -69,7 +69,7 @@ for v in /sys/class/drm/card*/device/vendor; do
     case "$(cat "$v")" in 0x1002) GPUS+=(amd) ;; 0x10de) GPUS+=(nvidia) ;; 0x8086) GPUS+=(intel) ;; esac
 done
 mapfile -t GPUS < <(printf '%s\n' "${GPUS[@]}" | sort -u | sed '/^$/d')
-GPU_NAME="$(command -v lspci >/dev/null && lspci 2>/dev/null | grep -Ei 'vga|3d|display' | sed 's/^[^:]*: //' | head -2 | paste -sd ';' - || true)"
+GPU_NAME="$(command -v lspci >/dev/null && lspci 2>/dev/null | grep -Ei 'vga|3d|display' | sed -E 's/^[^ ]+ [^:]+: //; s/ \(rev [^)]*\)$//' | head -2 | paste -sd ';' - || true)"
 VULKAN=1
 [ "$CPU_ONLY" = 1 ] && VULKAN=0
 [ ${#GPUS[@]} -eq 0 ] && VULKAN=0
@@ -94,6 +94,14 @@ echo "(~$([ "$MODEL" = 4b ] && echo 3.3 || echo 1.8) GB in all). The build takes
 ask "Go on?" || { echo "Nothing done."; exit 0; }
 
 # ------------------------------------------------------------------------------------------------ packages
+# Java: any JDK starts Gradle and has the JNI headers; Gradle then fetches the Java 21 it builds with by itself.
+find_jdk() {
+    local j
+    for j in ${JAVA_HOME:-} /usr/lib/jvm/*21* /usr/lib64/jvm/*21* /usr/lib/jvm/* /usr/lib64/jvm/*; do
+        [ -x "$j/bin/javac" ] && [ -f "$j/include/jni.h" ] && { echo "$j"; return; }
+    done
+}
+JDK="$(find_jdk || true)"
 JAVA_PKG="" PKGS=() OPT=() VK=()
 case "$FAMILY" in
     debian)
@@ -120,7 +128,7 @@ case "$FAMILY" in
         for g in "${GPUS[@]}"; do case "$g" in amd) VK+=(libvulkan_radeon) ;; intel) VK+=(libvulkan_intel) ;; esac; done
         JAVA_PKG=java-21-openjdk-devel ;;
 esac
-PKGS+=("$JAVA_PKG")
+[ -z "$JDK" ] && PKGS+=("$JAVA_PKG")
 [ "$VULKAN" = 1 ] || VK=()   # the GPU's: tried one at a time, a missing one means a CPU build
 
 installed() {   # the packages of $@ that are missing
@@ -163,18 +171,13 @@ if [ "$DEPS" = 1 ]; then
     fi
 fi
 for t in git curl unzip rsync cmake make; do command -v "$t" >/dev/null || die "$t is missing."; done
+JDK="${JDK:-$(find_jdk || true)}"
+[ -n "$JDK" ] || die "no JDK found (install JDK 21: $JAVA_PKG)."
+export JAVA_HOME="$JDK"
 command -v c++ >/dev/null || command -v g++ >/dev/null || die "no C++ compiler (g++)."
 if [ "$VULKAN" = 1 ] && { [ ! -f /usr/include/vulkan/vulkan.h ] || ! command -v glslc >/dev/null; }; then
     echo "  Vulkan headers or glslc missing: building for the CPU only."; VULKAN=0
 fi
-# Java: the newest JDK on the system for Gradle (17 or later); Gradle gets Java 21 for the build itself if needed.
-if [ -z "${JAVA_HOME:-}" ]; then
-    for j in /usr/lib/jvm/*21* /usr/lib/jvm/*-21-* /usr/lib/jvm/java-21* /usr/lib64/jvm/*21* /usr/lib/jvm/*; do
-        [ -x "$j/bin/javac" ] && { export JAVA_HOME="$j"; break; }
-    done
-fi
-[ -n "${JAVA_HOME:-}" ] || command -v javac >/dev/null || die "no JDK found (install JDK 21)."
-
 # ------------------------------------------------------------------------------------------------ sources
 step "Sources ($SRC)"
 mkdir -p "$SRC"

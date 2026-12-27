@@ -86,8 +86,14 @@ flowchart TB
 
 ## Quick start
 
-1. **Install the Javy app.** There are no prebuilt downloads yet: build it from source, see [Build](#build)
-   (`./gradlew :app-android:installDebug` for the phone, `./gradlew :app-desktop:run` for the PC).
+1. **Install the Javy app.**
+   - **Linux PC:** the installer (`javy-installer-linux.tar.gz`, or `installer/` in this repo): unpack it and run
+     `./install.sh`. It looks at your PC and distro (Debian / Ubuntu, Arch, Fedora, openSUSE), installs the build tools
+     (asks first, sudo only for that), downloads the modules and the models, compiles Javy for your CPU and GPU (Vulkan)
+     and installs it for you: `~/.local/share/javy`, the app menu, `javy` in `~/.local/bin`. Run it again to update;
+     `./uninstall.sh` removes it (`--purge` also your settings).
+   - **Phone, or by hand:** build it from source, see [Build](#build) (`./gradlew :app-android:installDebug` for the
+     phone, `./gradlew :app-desktop:run` for the PC; `-Pjav.desktopOnly=true` builds the PC app with no Android SDK).
 2. **Download a model.** Settings → Brain → Models: the recommended one for your device is on top. Tap download, then tap
    it to use it.
 3. **Configure your settings.** Settings: spoken languages, location (for the weather), interrupt, voice; Customize:
