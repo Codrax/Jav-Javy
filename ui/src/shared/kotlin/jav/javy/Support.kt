@@ -112,13 +112,15 @@ fun BrandBanner() {
     }
 }
 
-/** [tone]: a coloured pill (owner: Email me orange, Support me pink); null = the plain one. */
+/** [tone]: a coloured pill (owner: Website blue, Contact green, Email me orange, Support me pink); null = the plain one. */
 private class Link(val label: String, val url: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val tone: Color? = null)
 private val Pink = Color(0xFFFF5FA2)
 private val Orange = Color(0xFFFF9A3C)
+private val Blue = Color(0xFF5AA9FF)
+private val Green = Color(0xFF4FD18B)
 private val LINKS = listOf(
-    Link("Website", "https://www.codrutsoft.com/", OpenInBrowser),
-    Link("Contact", "https://go.codrutsoft.com/contact", Icons.Filled.Person),
+    Link("Website", "https://www.codrutsoft.com/", OpenInBrowser, Blue),
+    Link("Contact", "https://go.codrutsoft.com/contact", Icons.Filled.Person, Green),
     Link("Email me", "mailto:codrut@codrutsoft.com", Icons.Filled.Email, Orange),
     Link("Support me", "https://go.codrutsoft.com/support", Icons.Filled.Favorite, Pink),
 )
