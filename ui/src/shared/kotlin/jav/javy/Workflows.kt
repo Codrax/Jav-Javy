@@ -30,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -162,11 +164,12 @@ private fun WorkflowList(javy: Javy, b: Supervisor, server: String, onRun: () ->
     var renaming by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(tick) {
-        val r = b.control(server, "workflows.list", JsonObject(emptyMap()))
+        // all: the switched-off ones too (the brains don't see those).
+        val r = b.control(server, "workflows.list", buildJsonObject { put("all", "true") })
         list = if (r?.ok == true) (r.data?.get("workflows") as? JsonArray)?.mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null
             CachedWorkflow((o["name"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null, (o["steps"] as? JsonPrimitive)?.intOrNull ?: 0,
-                AutoInfo.uuids(o["devices"]), AutoInfo.from(o["auto"]))
+                AutoInfo.uuids(o["devices"]), AutoInfo.from(o["auto"]), off = (o["disabled"] as? JsonPrimitive)?.contentOrNull == "true")
         }.orEmpty() else { status = tr("Couldn't read: {0}", r?.error ?: tr("no answer")); list ?: emptyList() }
         loading = false
         if (r?.ok == true) list?.let { fresh ->
@@ -193,13 +196,14 @@ private fun WorkflowList(javy: Javy, b: Supervisor, server: String, onRun: () ->
             PillRow {
                 Pill(tr("Enabled"), stateFilter == "enabled") { stateFilter = if (stateFilter == "enabled") "" else "enabled" }
                 Pill(tr("Disabled"), stateFilter == "disabled") { stateFilter = if (stateFilter == "disabled") "" else "disabled" }
+                Pill(tr("Switched off"), stateFilter == "off") { stateFilter = if (stateFilter == "off") "" else "off" }
                 javs.forEach { (id, label) -> Pill(label, javFilter == id) { javFilter = if (javFilter == id) "" else id } }
             }
         }
         val shown = list.orEmpty().filter { w ->
             val q = query.trim()
             (q.isEmpty() || w.name.contains(q, true)) &&
-                (stateFilter.isEmpty() || (w.auto?.enabled == true) == (stateFilter == "enabled")) &&
+                (stateFilter.isEmpty() || if (stateFilter == "off") w.off else (w.auto?.enabled == true) == (stateFilter == "enabled")) &&
                 (javFilter.isEmpty() || javFilter in w.devices)
         }
         when {
@@ -214,14 +218,20 @@ private fun WorkflowList(javy: Javy, b: Supervisor, server: String, onRun: () ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open(name) }.padding(vertical = 4.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(name, color = Color.White, fontSize = 16.sp)
+                    Text(name, color = Color.White.copy(alpha = if (w.off) 0.45f else 1f), fontSize = 16.sp)
                     val bits = listOfNotNull(if (steps == 1) tr("1 step") else tr("{0} steps", steps),
                         w.auto?.takeIf { it.set }?.let { a -> autoText(a) + if (a.enabled) "" else " (" + tr("off") + ")" },
                         w.devices.takeIf { it.isNotEmpty() }?.joinToString(", ") { javLabel(it, javs) })
                     Text(bits.joinToString(" · "), color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
                 }
+                // On / off (owner: "if I do they are invisible to jav and they won't auto run").
+                Switch(!w.off, { on ->
+                    list = list?.map { if (it.name == name) it.copy(off = !on) else it }
+                    call("workflows.enable", buildJsonObject { put("name", name); put("enabled", on.toString()) }) { if (on) tr("{0} is on", name) else tr("{0} is off: Jav won't see or run it", name) }
+                }, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF6E56CF)))
                 // Run: the same as saying it (the brain does the steps).
-                IconButton({ javy.send("Run workflow $name"); status = tr("Running {0}", name); onRun() }) { Icon(Icons.Filled.PlayArrow, tr("Run"), tint = Color.White) }
+                IconButton({ javy.send("Run workflow $name"); status = tr("Running {0}", name); onRun() }, enabled = !w.off) {
+                    Icon(Icons.Filled.PlayArrow, tr("Run"), tint = Color.White.copy(alpha = if (w.off) 0.3f else 1f)) }
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, tr("More"), tint = Color.White.copy(alpha = 0.8f)) }
                     DropdownMenu(menu, { menu = false }, containerColor = CardBg) {
@@ -303,7 +313,7 @@ private fun WorkflowEditor(b: Supervisor, server: String, original: String, devi
     var status by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(original) {
         if (original.isEmpty()) return@LaunchedEffect
-        val r = b.control(server, "workflows.get", buildJsonObject { put("name", original) })
+        val r = b.control(server, "workflows.get", buildJsonObject { put("name", original); put("all", "true") })
         if (r?.ok == true) {
             steps.clear(); (r.data?.get("steps") as? JsonArray)?.forEach { steps += EditStep.from(it) }
             runsOn = AutoInfo.uuids(r.data?.get("devices")); auto = AutoInfo.from(r.data?.get("auto")) ?: AutoInfo()

@@ -684,6 +684,9 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
 
     javy.platform.ExtraSettings()
 
+    // Fast simple tasks (owner: "above advanced settings … a switch for each category").
+    FastTasksSection(javy)
+
     // Advanced (owner: signatures, Proxy Offload, OpenStreetMap: "a sub menu … above the logs panel").
     Section("Advanced") {
         PageRow(tr("Advanced settings"), tr("Signatures, Proxy Offload, OpenStreetMap")) { onModels(Page.ADVANCED) }

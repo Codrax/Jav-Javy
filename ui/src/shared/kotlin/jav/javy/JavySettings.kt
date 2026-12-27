@@ -31,7 +31,8 @@ data class JavySettings(
 )
 
 @Serializable
-data class CachedWorkflow(val name: String, val steps: Int, val devices: List<String> = emptyList(), val auto: AutoInfo? = null)
+data class CachedWorkflow(val name: String, val steps: Int, val devices: List<String> = emptyList(), val auto: AutoInfo? = null,
+                          /** Switched off (owner): invisible to Jav, never runs. */ val off: Boolean = false)
 
 fun JavySettings.typeBoxOn(platformKind: String) = typeBox ?: (platformKind != "android")
 

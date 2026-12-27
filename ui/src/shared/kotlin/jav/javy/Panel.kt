@@ -218,17 +218,17 @@ fun JavyPanel(
 
     val temp by javy.typeBoxTemp.collectAsState()
     val typeBox = (showInput ?: settings.typeBoxOn(javy.platform.kind)) || temp
-    var attachOpen by remember { mutableStateOf(false) }
+    val attachOpen by javy.attachOpen.collectAsState()
     // The + and its choices, what's attached, then the type box (owner: "if the text window is hidden, only show the
     // circle plus button").
     val input = @Composable {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AttachChoices(javy, attachOpen, typeBox, onDark, floating) { attachOpen = false }
+            AttachChoices(javy, attachOpen, typeBox, onDark, floating) { javy.attachOpen.value = false }
             AttachmentChips(javy, onDark, floating)
             if (typeBox) Box(Modifier.alpha(if (typingElsewhere) 0f else 1f)) {
                 InputBar(javy, onDark, floating = floating, typeElsewhere = typeElsewhere, autoFocus = temp,
-                    plus = { AttachButton(javy, attachOpen, { attachOpen = it }, onDark, floating) })
-            } else AttachButton(javy, attachOpen, { attachOpen = it }, onDark, floating, size = 44.dp)
+                    plus = { AttachButton(javy, attachOpen, { javy.attachOpen.value = it }, onDark, floating) })
+            } else AttachButton(javy, attachOpen, { javy.attachOpen.value = it }, onDark, floating, size = 44.dp)
         }
     }
     // The answer gives way when the screen is full (owner: the type box got squished on the phone by a long answer).

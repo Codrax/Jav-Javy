@@ -250,3 +250,9 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   (the type box got squished on the phone) and the box has a min height.
 - Waiting for the owner: `AuthorizationBanner` (shield, coloured) in the panel while an Ask popup, the OSM popup or a proxy trust
   question is open; the PC popups re-assert always-on-top and raise themselves for ~3 s (`onTop`).
+- The PC typing window has the + too (`Javy.attachOpen` is shared; its choices show in the popup).
+- **Fast simple tasks** (owner): Settings → Fast simple tasks (English), above Advanced: All on / All off, the list of the brain's
+  `FastTasks.CATEGORIES` with what you may say. Default on on the phone and on low-end PCs (`JavyPlatform.lowEnd`: ≤ 4 cores or
+  < 8 GB), off elsewhere.
+- Workflows on / off (owner: "invisible to Jav and they won't auto run"): a switch on each row (`workflows.enable`), greyed and not
+  runnable when off, a "Switched off" filter pill; Javy lists and opens them with `all: true`.

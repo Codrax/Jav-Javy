@@ -33,6 +33,8 @@ import kotlinx.coroutines.launch
 interface JavyPlatform {
     /** "android" | "desktop" */
     val kind: String
+    /** A slow device (owner: fast simple tasks on by default there, as on phones). */
+    val lowEnd: Boolean get() = Runtime.getRuntime().availableProcessors() <= 4
     /** The brain's processor choices (Settings dropdown). */
     val processors: List<String>
     fun saveSettings(s: JavySettings)
@@ -207,7 +209,9 @@ class Javy(
         // Attachments are read here (the phone keeps them in Javy's own folder, which device control can't reach), and
         // adding a place to OpenStreetMap waits for the owner's edits (OsmConfirm).
         scope.launch { brain.collect { b -> b?.readLocal = { path -> java.io.File(path).takeIf { it.isFile && it.length() < 25_000_000 }?.readBytes() }
-            b?.confirmOsm = { draft -> OsmConfirm.ask(draft) } } }
+            b?.confirmOsm = { draft -> OsmConfirm.ask(draft) }
+            // Fast simple tasks (owner): on by default on phones and low-end devices, off elsewhere.
+            b?.fastDefault = platform.kind == "android" || platform.lowEnd } }
         // OpenStreetMap sign-in finished (in the browser, back through the brain's /osm): keep the token.
         scope.launch { brain.collectLatest { b -> b?.osm?.signedIn?.collect { t -> saveBrain(b.config.copy(osmToken = t), restart = false) } } }
         scope.launch { brain.collect { b -> b?.confirmSend = { action, text ->
@@ -343,6 +347,8 @@ class Javy(
     val attachments = MutableStateFlow<List<jav.brain.Attachment>>(emptyList())
     /** The + button's "Text" with the type box switched off: it shows until something is sent (owner). */
     val typeBoxTemp = MutableStateFlow(false)
+    /** The + menu is open (shared: the PC's typing window has a + too, its choices show in the popup). */
+    val attachOpen = MutableStateFlow(false)
     /** The + button's choices that are possible on this device right now. */
     fun canAttach(kind: String): Boolean = when (kind) {
         "camera" -> platform.hasCamera

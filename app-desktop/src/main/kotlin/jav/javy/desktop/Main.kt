@@ -322,6 +322,9 @@ fun main(args: Array<String>) {
         override fun playChime(id: String) = playPcm(Chime.pcm(id), Chime.RATE)
         override fun openSettings() { settingsOpen.value = true; settingsAsked.value++ }
         override val version: String get() = System.getProperty("jpackage.app-version").orEmpty()
+        // Low-end (owner: fast simple tasks on by default): under 8 GB of memory or 4 cores and fewer.
+        override val lowEnd: Boolean get() = Runtime.getRuntime().availableProcessors() <= 4 ||
+            ((java.lang.management.ManagementFactory.getOperatingSystemMXBean() as? com.sun.management.OperatingSystemMXBean)?.totalMemorySize ?: Long.MAX_VALUE) < 8L * 1024 * 1024 * 1024
         // The + button (owner): a file dialog; files stay where they are (device control reads them there).
         override suspend fun pickAttachment(kind: String): jav.brain.Attachment? = kotlinx.coroutines.withContext(Dispatchers.IO) {
             var picked: File? = null
@@ -749,7 +752,9 @@ private fun TypingWindow(javy: Javy, at: java.awt.Rectangle, owner: java.awt.Win
     ) {
         LaunchedEffect(Unit) { window.toFront(); window.requestFocus() }
         // The same white box as the popup's, laid out the same way (the window has the popup box's bounds).
-        InputBar(javy, onDark = true, floating = true, autoFocus = true, onSent = close)
+        val open by javy.attachOpen.collectAsState()
+        InputBar(javy, onDark = true, floating = true, autoFocus = true, onSent = close,
+            plus = { jav.javy.AttachButton(javy, open, { javy.attachOpen.value = it }, onDark = true, floating = true) })
     }
 }
 

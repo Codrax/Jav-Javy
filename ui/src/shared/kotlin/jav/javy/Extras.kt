@@ -29,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -438,6 +439,37 @@ fun AttachedChip(a: jav.brain.Attachment, fg: Color, bg: Color, onRemove: (() ->
 // ---------------------------------------------------------------------------------------------------- Advanced settings
 
 /** Settings → Advanced (owner: signatures, Proxy Offload, OpenStreetMap; "hide this in a sub menu … above the logs panel"). */
+/**
+ * Fast simple tasks (owner: "a dataset of case-insensitive questions in english … a switch for each category … they work
+ * without a model loaded"): the brain's FastTasks categories, each with what you may say. Default: on on phones and slow
+ * devices, off elsewhere (`Supervisor.fastDefault`); a switch saves the brain's `fastTasks`.
+ */
+@Composable
+internal fun FastTasksSection(javy: Javy) {
+    val brain by javy.brain.collectAsState()
+    val tick by javy.configTick.collectAsState()
+    val b = brain ?: return
+    val cfg = remember(tick, b) { b.config }
+    var open by remember { mutableStateOf(false) }
+    Section("Fast simple tasks (English)") {
+        val cats = jav.brain.FastTasks.CATEGORIES
+        val on = cats.count { cfg.fastTasks[it.id] ?: b.fastDefault }
+        Text(tr("Known English questions answered at once, without the model (it doesn't even need to be loaded). Everything else goes to the model."),
+            color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tr("{0} of {1} on", on, cats.size), color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            TextButton({ javy.saveBrain(cfg.copy(fastTasks = cats.associate { it.id to true }), restart = false) }) { Text(tr("All on")) }
+            TextButton({ javy.saveBrain(cfg.copy(fastTasks = cats.associate { it.id to false }), restart = false) }) { Text(tr("All off")) }
+        }
+        TextButton({ open = !open }) { Text(if (open) tr("Hide the list") else tr("Show the list")) }
+        if (open) for (c in cats) {
+            SwitchRow(c.title, c.examples.joinToString(" · ") { "\"$it\"" }, cfg.fastTasks[c.id] ?: b.fastDefault) { v ->
+                javy.saveBrain(b.config.copy(fastTasks = b.config.fastTasks + (c.id to v)), restart = false)
+            }
+        }
+    }
+}
+
 @Composable
 internal fun AdvancedScreen(javy: Javy, onBack: () -> Unit) = Screen("Advanced", onBack) {
     val brain by javy.brain.collectAsState()
