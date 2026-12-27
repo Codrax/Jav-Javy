@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -130,7 +131,8 @@ internal fun WorkflowsScreen(javy: Javy, onBack: (() -> Unit)?, onRun: () -> Uni
                 settings.workflowCache.forEach { w ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp)) {
                         Text(w.name, color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp)
-                        Text(if (w.steps == 1) tr("1 step") else tr("{0} steps", w.steps), color = Color.White.copy(alpha = 0.4f), fontSize = 13.sp)
+                        Text((if (w.steps == 1) tr("1 step") else tr("{0} steps", w.steps)) + (w.auto?.takeIf { it.enabled }?.let { " · " + autoText(it) } ?: ""),
+                            color = Color.White.copy(alpha = 0.4f), fontSize = 13.sp)
                     }
                 }
             }
@@ -148,7 +150,12 @@ internal fun WorkflowsScreen(javy: Javy, onBack: (() -> Unit)?, onRun: () -> Uni
 private fun WorkflowList(javy: Javy, b: Supervisor, server: String, onRun: () -> Unit, open: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     // The cached list at once, a spinner until the server answers (owner: "they just appear after a bit").
-    var list by remember { mutableStateOf<List<Pair<String, Int>>?>(javy.settings.value.workflowCache.map { it.name to it.steps }.ifEmpty { null }) }
+    var list by remember { mutableStateOf<List<CachedWorkflow>?>(javy.settings.value.workflowCache.ifEmpty { null }) }
+    var query by remember { mutableStateOf("") }
+    var stateFilter by remember { mutableStateOf("") }   // "", "enabled" (runs by itself), "disabled"
+    var javFilter by remember { mutableStateOf("") }     // a Jav's uuid
+    val devices by b.devices.collectAsState()
+    val javs = workflowJavs(b.selfDevice(), b.ownUuid(), devices)
     var loading by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableStateOf(0) }
@@ -158,10 +165,11 @@ private fun WorkflowList(javy: Javy, b: Supervisor, server: String, onRun: () ->
         val r = b.control(server, "workflows.list", JsonObject(emptyMap()))
         list = if (r?.ok == true) (r.data?.get("workflows") as? JsonArray)?.mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null
-            ((o["name"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null) to ((o["steps"] as? JsonPrimitive)?.intOrNull ?: 0)
+            CachedWorkflow((o["name"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null, (o["steps"] as? JsonPrimitive)?.intOrNull ?: 0,
+                AutoInfo.uuids(o["devices"]), AutoInfo.from(o["auto"]))
         }.orEmpty() else { status = tr("Couldn't read: {0}", r?.error ?: tr("no answer")); list ?: emptyList() }
         loading = false
-        if (r?.ok == true) list?.map { CachedWorkflow(it.first, it.second) }?.let { fresh ->
+        if (r?.ok == true) list?.let { fresh ->
             if (fresh != javy.settings.value.workflowCache) javy.updateSettings { it.copy(workflowCache = fresh) }
         }
     }
@@ -169,7 +177,7 @@ private fun WorkflowList(javy: Javy, b: Supervisor, server: String, onRun: () ->
         val r = b.control(server, action, args)
         status = if (r?.ok == true) done(r.data) else tr("Failed: {0}", r?.error ?: tr("no answer"))
         // Gone from the list at once (owner: a deleted one stayed until later).
-        if (r?.ok == true && action == "workflows.delete") (args["name"] as? JsonPrimitive)?.contentOrNull?.let { n -> list = list?.filter { it.first != n } }
+        if (r?.ok == true && action == "workflows.delete") (args["name"] as? JsonPrimitive)?.contentOrNull?.let { n -> list = list?.filter { it.name != n } }
         tick++
     }
     // Changes Jav makes by voice show up too: a reload when a request finishes, and every 5 s while open.
@@ -178,18 +186,39 @@ private fun WorkflowList(javy: Javy, b: Supervisor, server: String, onRun: () ->
 
     Section("Workflows") {
         Text(tr("Say \"Jav, run workflow …\", or ask Jav to make, change, rename or delete one."), color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
+        // Search and filters (owner: pills for Enabled, Disabled and one per device, and a search box).
+        if (!list.isNullOrEmpty()) {
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Search")) },
+                leadingIcon = { Icon(Icons.Filled.Search, null, tint = Color.White.copy(alpha = 0.7f)) })
+            PillRow {
+                Pill(tr("Enabled"), stateFilter == "enabled") { stateFilter = if (stateFilter == "enabled") "" else "enabled" }
+                Pill(tr("Disabled"), stateFilter == "disabled") { stateFilter = if (stateFilter == "disabled") "" else "disabled" }
+                javs.forEach { (id, label) -> Pill(label, javFilter == id) { javFilter = if (javFilter == id) "" else id } }
+            }
+        }
+        val shown = list.orEmpty().filter { w ->
+            val q = query.trim()
+            (q.isEmpty() || w.name.contains(q, true)) &&
+                (stateFilter.isEmpty() || (w.auto?.enabled == true) == (stateFilter == "enabled")) &&
+                (javFilter.isEmpty() || javFilter in w.devices)
+        }
         when {
             list == null -> Loading(tr("Loading…"))
             list!!.isEmpty() -> Text(tr("No workflows yet."), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
+            shown.isEmpty() -> Text(tr("No workflow matches."), color = Color.White.copy(alpha = 0.6f), fontSize = 14.sp)
             loading -> Loading(tr("Updating…"))
         }
-        list.orEmpty().forEach { (name, steps) ->
+        shown.forEach { w ->
+            val name = w.name; val steps = w.steps
             var menu by remember(name) { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open(name) }.padding(vertical = 4.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(name, color = Color.White, fontSize = 16.sp)
-                    Text(if (steps == 1) tr("1 step") else tr("{0} steps", steps), color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
+                    val bits = listOfNotNull(if (steps == 1) tr("1 step") else tr("{0} steps", steps),
+                        w.auto?.takeIf { it.set }?.let { a -> autoText(a) + if (a.enabled) "" else " (" + tr("off") + ")" },
+                        w.devices.takeIf { it.isNotEmpty() }?.joinToString(", ") { javLabel(it, javs) })
+                    Text(bits.joinToString(" · "), color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
                 }
                 // Run: the same as saying it (the brain does the steps).
                 IconButton({ javy.send("Run workflow $name"); status = tr("Running {0}", name); onRun() }) { Icon(Icons.Filled.PlayArrow, tr("Run"), tint = Color.White) }
@@ -265,12 +294,21 @@ private fun WorkflowEditor(b: Supervisor, server: String, original: String, devi
     val scope = rememberCoroutineScope()
     var name by remember(original) { mutableStateOf(original) }
     val steps = remember(original) { mutableStateListOf<EditStep>() }
+    var runsOn by remember(original) { mutableStateOf(emptyList<String>()) }
+    var auto by remember(original) { mutableStateOf(AutoInfo()) }
+    val all by b.devices.collectAsState()
+    val javs = workflowJavs(b.selfDevice(), b.ownUuid(), all)
+    val online = all.filter { it.connected }.map { it.uuid }.toSet() + listOfNotNull(b.ownUuid())
     var loaded by remember(original) { mutableStateOf(original.isEmpty()) }
     var status by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(original) {
         if (original.isEmpty()) return@LaunchedEffect
         val r = b.control(server, "workflows.get", buildJsonObject { put("name", original) })
-        if (r?.ok == true) { steps.clear(); (r.data?.get("steps") as? JsonArray)?.forEach { steps += EditStep.from(it) }; loaded = true }
+        if (r?.ok == true) {
+            steps.clear(); (r.data?.get("steps") as? JsonArray)?.forEach { steps += EditStep.from(it) }
+            runsOn = AutoInfo.uuids(r.data?.get("devices")); auto = AutoInfo.from(r.data?.get("auto")) ?: AutoInfo()
+            loaded = true
+        }
         else status = tr("Couldn't read: {0}", r?.error ?: tr("no answer"))
     }
     // Every action a linked device offers (the brain's hidden ones and the servers' own left out).
@@ -290,7 +328,7 @@ private fun WorkflowEditor(b: Supervisor, server: String, original: String, devi
             onRemove = { steps.removeAt(i) })
     }
     var adding by remember { mutableStateOf(false) }
-    Box {
+    val addBox: @Composable () -> Unit = { Box {
         OutlinedButton({ adding = true }) { Icon(Icons.Filled.Add, null, Modifier.size(18.dp), tint = Color.White); Spacer(Modifier.width(6.dp)); Text(tr("Add step"), color = Color.White) }
         DropdownMenu(adding, { adding = false }, containerColor = CardBg) {
             DropdownMenuItem({ Column { Text(tr("In words"), color = Color.White); Text(tr("Say what to do, like \"Turn the volume down\""), color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp) } },
@@ -300,7 +338,11 @@ private fun WorkflowEditor(b: Supervisor, server: String, original: String, devi
             DropdownMenuItem({ Column { Text(tr("IF … THEN"), color = Color.White); Text(tr("Do something only when a condition holds"), color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp) } },
                 { adding = false; steps += EditStep("if") })
         }
-    }
+    } }
+    addBox()
+    // Where and when it runs (owner: pick the Javs; a time, on start or on return).
+    RunsOn(javs, online, runsOn) { runsOn = it }
+    RunsBy(auto, runsOn.isNotEmpty()) { auto = it }
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(close) { Text(tr("Back"), color = Color.White) }
         Spacer(Modifier.width(8.dp))
@@ -316,7 +358,12 @@ private fun WorkflowEditor(b: Supervisor, server: String, original: String, devi
                     val r = b.control(server, "workflows.create", buildJsonObject { put("name", n); put("steps", JsonArray(emptyList())) })
                     if (r?.ok != true) { status = tr("Not saved: {0}", r?.error ?: tr("no answer")); return@launch }
                 }
-                val r = b.control(server, "workflows.set", buildJsonObject { put("name", n); put("steps", JsonArray(steps.map { it.json() })) })
+                val r = b.control(server, "workflows.set", buildJsonObject {
+                    put("name", n); put("steps", JsonArray(steps.map { it.json() }))
+                    put("devices", JsonArray(runsOn.map { JsonPrimitive(it) }))
+                    // Off with nothing set = no schedule at all.
+                    put("auto", if (!auto.enabled && !auto.set) AutoInfo().json() else auto.json())
+                })
                 if (r?.ok == true) close() else status = tr("Not saved: {0}", r?.error ?: tr("no answer"))
             }
         }, enabled = ok, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) { Text(tr("Save")) }

@@ -399,7 +399,7 @@ fun SwitchRow(title: String, detail: String? = null, checked: Boolean, enabled: 
 }
 
 @Composable
-private fun Choice(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+internal fun Choice(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
     // Scrolls sideways when it doesn't fit (the gender choice on a phone).
     Row(Modifier.horizontalScroll(rememberScrollState()).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.06f)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {

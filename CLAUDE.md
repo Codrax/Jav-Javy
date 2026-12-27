@@ -191,3 +191,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   (2B or 4B by RAM), `-Pjav.desktopOnly=true` (every module's settings leave out the Android modules: no SDK / NDK needed),
   then install-linux.sh into ~/.local/share/javy/app (JAVY_MODEL = the installer's pick). Tested on CachyOS from local clones
   (Vulkan build, ~3 min); not on the other distros. `--quit` / uninstall close *any* running Javy of the user (one per user).
+- Workflows auto-run (owner): the list has a search box and pills (Enabled / Disabled = runs by itself or not, one per
+  Jav = set to run there); rows say the schedule in words and the Javs. The editor has Runs on (Jav pills, none = any by
+  hand, none by itself) and Runs by itself (Off / At times / When Jav starts / When I come back; at times: words read like
+  the brain does, or the picker: every N minutes / every N hours / days + times / custom cron) (`WorkflowAuto.kt`). A
+  scheduled run brings Javy on screen like a background job.
