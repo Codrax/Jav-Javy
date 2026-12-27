@@ -60,8 +60,16 @@ class JavySessionService : VoiceInteractionSessionService() {
 class JavySession(ctx: Context) : VoiceInteractionSession(ctx) {
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
+        val fromWake = args?.getBoolean(AssistActivity.EXTRA_FROM_WAKE) == true
+        // On Javy's home screen (owner): Jav listens right there, no overlay over it.
+        if (Visible.home) {
+            android.util.Log.d("Javy", "assist on the home screen: no overlay")
+            if (!fromWake) JavyRuntime.get(context).wake()
+            hide()
+            return
+        }
         val i = Intent(context, AssistActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .putExtra(AssistActivity.EXTRA_FROM_WAKE, args?.getBoolean(AssistActivity.EXTRA_FROM_WAKE) == true)
+            .putExtra(AssistActivity.EXTRA_FROM_WAKE, fromWake)
         runCatching { startAssistantActivity(i) }.onFailure { runCatching { context.startActivity(i) } }
         hide()
     }

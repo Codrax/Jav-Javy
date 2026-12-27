@@ -52,6 +52,8 @@ import kotlinx.coroutines.launch
  */
 class AssistActivity : ComponentActivity() {
     private var closeRequest: (() -> Unit)? = null
+    /** Put away (closed, cancelled or swiped): leaving the screen after that changes nothing more. */
+    @Volatile private var closing = false
 
     companion object {
         const val EXTRA_FROM_WAKE = "fromWake"
@@ -91,7 +93,6 @@ class AssistActivity : ComponentActivity() {
             val open = remember { Animatable(0f) }     // 0 = closed, 1 = open (springs a bit past it)
             val scrim = remember { Animatable(0f) }
             val scope = rememberCoroutineScope()
-            var closing by remember { mutableStateOf(false) }
             // byOwner: tap outside / Back: the request is cancelled too (owner's call). The idle auto-close isn't.
             fun close(byOwner: Boolean = true, why: String = "") {
                 if (closing) return
@@ -104,6 +105,19 @@ class AssistActivity : ComponentActivity() {
                 scope.launch {
                     launch { scrim.animateTo(0f, tween(260)) }
                     open.animateTo(0f, tween(240))
+                    finish()
+                    @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+                }
+            }
+            // The orbs swiped back to their edge (owner): the overlay goes, Jav finishes talking but doesn't listen on.
+            fun swipeAway() {
+                if (closing) return
+                closing = true
+                android.util.Log.d("Javy", "overlay swiped away: Jav finishes talking")
+                javy.detach(speak = true)
+                scope.launch {
+                    launch { scrim.animateTo(0f, tween(220)) }
+                    open.animateTo(0f, tween(200))
                     finish()
                     @Suppress("DEPRECATION") overridePendingTransition(0, 0)
                 }
@@ -145,7 +159,8 @@ class AssistActivity : ComponentActivity() {
                         scaleX = sc; scaleY = sc
                         transformOrigin = TransformOrigin(0.5f, if (top) 0f else 1f)
                     }) {
-                        JavyPanel(javy, top, Modifier.fillMaxSize().safeDrawingPadding(), blobSize = 190.dp, onDark = true, onlyRecent = true)
+                        JavyPanel(javy, top, Modifier.fillMaxSize().safeDrawingPadding(), blobSize = 190.dp, onDark = true, onlyRecent = true,
+                            onSwipeAway = { swipeAway() })
                     }
                     jav.javy.ProxyCertDialog(javy)
                     jav.javy.ActionConfirmDialog()
@@ -156,6 +171,21 @@ class AssistActivity : ComponentActivity() {
 
     override fun onResume() { super.onResume(); Visible.assist = true }
     override fun onPause() { Visible.assist = false; super.onPause() }
+
+    /**
+     * Off the screen without the owner closing it (Home, another app, an app Jav opened, the screen going off): that
+     * closes it too, and the conversation stops (owner: it went on listening behind the music it opened and later
+     * started talking). What the request is doing still finishes, silently; only the home screen keeps talking when
+     * it's left. Javy's own pickers (the + button, saving a file) don't count.
+     */
+    override fun onStop() {
+        super.onStop()
+        if (closing || isChangingConfigurations || isFinishing || Visible.picking > 0) return
+        closing = true
+        android.util.Log.d("Javy", "overlay left the screen: closed, Jav stops listening and talking")
+        JavyRuntime.get(this).detach(speak = false)
+        finish()
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent); setIntent(intent)

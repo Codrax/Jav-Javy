@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var page by remember { mutableStateOf(if (intent?.getStringExtra(EXTRA_PAGE) == "settings") Page.SETTINGS else Page.HOME) }
             pageSetter = { page = it }
+            androidx.compose.runtime.LaunchedEffect(page) { Visible.homePage = page == Page.HOME }
             var ask by remember { mutableStateOf(!prefs.getBoolean("askedAssistant", false) && !AssistantRole.held(this)) }
             BackHandler(enabled = page != Page.HOME) { page = Page.HOME }
             Box(Modifier.fillMaxSize().background(jav.javy.JavyBackground)) {
@@ -74,6 +75,8 @@ class MainActivity : ComponentActivity() {
         if (intent.getStringExtra(EXTRA_PAGE) == "settings") pageSetter(Page.SETTINGS)
     }
 
+    override fun onStart() { super.onStart(); Visible.homeShown = true }
+    override fun onStop() { Visible.homeShown = false; super.onStop() }
     override fun onResume() { super.onResume(); Visible.main = true; Visible.activity = java.lang.ref.WeakReference(this); Grants.attach(this) }
     override fun onPause() { Visible.main = false; Grants.detach(this); super.onPause() }
 

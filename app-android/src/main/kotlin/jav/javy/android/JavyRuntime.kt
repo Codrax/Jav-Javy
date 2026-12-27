@@ -153,12 +153,13 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
     override suspend fun saveTextFile(name: String, text: String): Boolean {
         val a = Visible.activity?.get() as? androidx.activity.ComponentActivity ?: return false
         val d = kotlinx.coroutines.CompletableDeferred<android.net.Uri?>()
+        Visible.picking++
         val launcher = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
             a.activityResultRegistry.register("jav-save-${System.nanoTime()}",
                 androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")) { d.complete(it) }
                 .also { it.launch(name) }
         }
-        val uri = try { d.await() } finally { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { launcher.unregister() } } ?: return false
+        val uri = try { d.await() } finally { Visible.picking--; kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { launcher.unregister() } } ?: return false
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { a.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } != null }.getOrDefault(false)
         }
@@ -171,7 +172,7 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
 
     override fun onWake() {
         if (!JavyRuntime.get(ctx).settings.value.openOnWake) return
-        if (Visible.any) { android.util.Log.d("Javy", "wake: already on screen"); return }
+        if (Visible.any || Visible.home) { android.util.Log.d("Javy", "wake: already on screen"); return }
         fun direct(why: String) {
             // Android only lets this through with "display over other apps" (or while Javy is in front).
             val r = runCatching {
@@ -349,5 +350,11 @@ object Visible {
     @Volatile var activity: java.lang.ref.WeakReference<Activity>? = null
     @Volatile var main = false
     @Volatile var assist = false
+    /** Javy's home screen is on screen (started, on its Home page): a wake there stays there, no overlay (owner). */
+    @Volatile var homeShown = false
+    @Volatile var homePage = true
+    val home get() = homeShown && homePage
+    /** Javy's own picker or save screen is open over the overlay (it isn't left then). */
+    @Volatile var picking = 0
     val any get() = main || assist
 }

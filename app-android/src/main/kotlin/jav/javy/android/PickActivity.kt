@@ -47,8 +47,11 @@ class PickActivity : ComponentActivity() {
         suspend fun get(ctx: Context, kind: String): jav.brain.Attachment? {
             val d = CompletableDeferred<Uri?>()
             result?.complete(null); result = d
-            ctx.startActivity(Intent(ctx, PickActivity::class.java).putExtra(KIND, kind).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            val uri = d.await() ?: return null
+            Visible.picking++
+            val uri = try {
+                ctx.startActivity(Intent(ctx, PickActivity::class.java).putExtra(KIND, kind).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                d.await()
+            } finally { Visible.picking-- } ?: return null
             return withContext(Dispatchers.IO) {
                 if (kind == "camera") return@withContext photoFile?.takeIf { it.length() > 0 }?.let { jav.brain.Attachment(it.name, it.absolutePath, "photo") }
                 val name = runCatching {

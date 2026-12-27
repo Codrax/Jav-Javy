@@ -269,6 +269,18 @@ class Javy(
     }
 
     /**
+     * The overlay went away without a cancel (owner): Jav stops listening for this conversation (it doesn't continue
+     * unless woken again by the wake word or a tap), and the request being worked on finishes its actions. [speak] = the
+     * orbs were swiped away to let Jav finish talking; otherwise (the overlay left the screen) it says nothing more.
+     */
+    fun detach(speak: Boolean) {
+        brain.value?.detach(speak)
+        listenOnce = false
+        scope.launch { va.value?.end(); if (!listensNow) va.value?.stop() }
+        if (!speak) scope.launch { output.value?.stop() }
+    }
+
+    /**
      * Frees the brain's model and speech recognition now (owner: "unload now", Settings and the PC tray); the wake word
      * keeps listening and the next request loads them again. What was freed, or why not.
      */

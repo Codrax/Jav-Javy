@@ -649,13 +649,19 @@ private fun Overlay(javy: Javy) {
     val shown by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f,
         if (visible) androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing) else androidx.compose.animation.core.tween(180))
 
+    // Esc or a blank tap: like closing the phone's overlay yourself: what's still running is stopped, and an open
+    // conversation stops listening (owner: closed = the talk is cancelled).
+    fun putAway() {
+        if (working || phase == Phase.THINKING) javy.cancel() else if (javy.vaSnapshot.value.state != jav.va.VaState.LISTENING) javy.detach(speak = false)
+        lastActive = 0; focused = false; dismissed = true
+    }
     val widthDp = 440   // 392 dp of content + room for the shadow
     var overlayWindow by remember { mutableStateOf<java.awt.Window?>(null) }
     val margin = 16
     val bounds = remember { GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }
     Window(
         visible = (visible || shown > 0.01f) && !hidden,
-        onKeyEvent = { e -> if (e.key == Key.Escape) { lastActive = 0; focused = false; dismissed = true; true } else false },
+        onKeyEvent = { e -> if (e.key == Key.Escape) { putAway(); true } else false },
         create = {
             ComposeWindow().apply {
                 type = java.awt.Window.Type.POPUP   // X11: override-redirect
@@ -711,11 +717,9 @@ private fun Overlay(javy: Javy) {
                         val d = density
                         typeAt = java.awt.Rectangle(window.x + (r.left / d).toInt(), window.y + (r.top / d).toInt(), (r.width / d).toInt(), (r.height / d).toInt())
                     },
-                    onBlankTap = {
-                        // Like closing the phone's overlay yourself: what's still running is stopped.
-                        if (working || phase == Phase.THINKING) javy.cancel()
-                        lastActive = 0; focused = false; dismissed = true
-                    })
+                    onBlankTap = { putAway() },
+                    // The orbs dragged up (owner): the popup goes, Jav finishes talking but doesn't listen on.
+                    onSwipeAway = { javy.detach(speak = true); lastActive = 0; focused = false; dismissed = true })
             }
         }
     }

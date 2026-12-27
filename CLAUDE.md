@@ -256,3 +256,9 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   < 8 GB), off elsewhere.
 - Workflows on / off (owner: "invisible to Jav and they won't auto run"): a switch on each row (`workflows.enable`), greyed and not
   runnable when off, a "Switched off" filter pill; Javy lists and opens them with `all: true`.
+- The overlay and the conversation (owner): leaving the screen (Home, another app, an app Jav opened, screen off) closes the
+  overlay and stops the talk: `Javy.detach(speak = false)`: no more listening, nothing more said, the request's actions finish.
+  Javy's own pickers don't count (`Visible.picking`). Only the home screen keeps talking when it's left. The orbs swiped back to
+  their edge (up at the top, down at the bottom; the PC popup: up) put it away and let Jav finish out loud, not listening
+  (`detach(speak = true)`). One tap on the orbs while busy: the same, the overlay stays ("Not listening until I'm done · tap
+  again to stop"); a second tap cancels. A power-button hold / wake on Javy's home screen (`Visible.home`) wakes there, no overlay.

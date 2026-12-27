@@ -2,6 +2,10 @@ package jav.javy
 
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.draw.drawBehind
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
@@ -130,6 +134,11 @@ fun JavyPanel(
     typeElsewhere: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
     /** That window is open: the box keeps its place but isn't drawn (the popup is stacked above it and hid the typing). */
     typingElsewhere: Boolean = false,
+    /**
+     * The overlay (owner): the orbs dragged back to the edge they came from (up when at the top, down at the bottom)
+     * put the overlay away and let Jav finish talking, without listening any more. Null = no such drag.
+     */
+    onSwipeAway: (() -> Unit)? = null,
 ) {
     val settings by javy.settings.collectAsState()
     val legible = TextStyle()   // the PC popup: the shared shadow behind the blob and the words, none of their own (owner)
@@ -151,21 +160,44 @@ fun JavyPanel(
     val said = liveText ?: turn?.takeIf { recent }?.input
     val textColor = if (onDark) Color.White else Ink
 
-    // While Jav is working, a tap arms a cancel (the blob turns red) and a second tap within 3 s cancels it (owner).
+    // While Jav is working, a tap stops it listening (it finishes the request without taking more words; the blob
+    // turns red) and a second tap cancels it (owner).
     // Listening counts too: the assistant overlay and the PC window are mostly open while a session listens (owner:
     // the red stop didn't work there).
     val busy = phase == Phase.THINKING || phase == Phase.LISTENING || (turn != null && !turn.finished)
     var armed by remember { mutableStateOf(false) }
-    LaunchedEffect(armed) { if (armed) { delay(3_000); armed = false } }
     LaunchedEffect(busy) { if (!busy) armed = false }
     val tint by androidx.compose.animation.animateColorAsState(
         if (armed) androidx.compose.ui.graphics.lerp(settings.themeColor.asColor(), Color(0xFF8E1018), 0.92f) else settings.themeColor.asColor(), SafeTween())
     val blobItself = @Composable {
-        Box(Modifier.size(blobSize).clickable(remember { MutableInteractionSource() }, null) {
+        val pull = remember { androidx.compose.animation.core.Animatable(0f) }   // px the orbs follow the finger
+        val dragScope = androidx.compose.runtime.rememberCoroutineScope()
+        val away = with(androidx.compose.ui.platform.LocalDensity.current) { 72.dp.toPx() }
+        val swipe = if (onSwipeAway == null) Modifier else Modifier
+            .graphicsLayer { translationY = pull.value; alpha = 1f - (kotlin.math.abs(pull.value) / (away * 3)).coerceIn(0f, 0.6f) }
+            .pointerInput(blobTop) {
+                val toward = if (blobTop) -1f else 1f   // only toward the edge it came from
+                var acc = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { acc = 0f },
+                    onDragEnd = {
+                        val done = acc * toward >= away
+                        dragScope.launch { if (done) onSwipeAway() else pull.animateTo(0f, androidx.compose.animation.core.spring()) }
+                    },
+                    onDragCancel = { dragScope.launch { pull.animateTo(0f) } },
+                ) { change, dy ->
+                    change.consume()
+                    acc += dy
+                    // Toward the edge it follows the finger; the other way only a little (a hint it goes back).
+                    val shown = if (acc * toward >= 0) acc else acc / 4
+                    dragScope.launch { pull.snapTo(shown) }
+                }
+            }
+        Box(Modifier.size(blobSize).then(swipe).clickable(remember { MutableInteractionSource() }, null) {
             when {
                 !busy -> javy.wake()
                 armed -> { armed = false; javy.cancel() }
-                else -> armed = true
+                else -> { armed = true; javy.detach(speak = true) }
             }
         }, contentAlignment = Alignment.Center) {
             Blob(level, phase, tint, Modifier.size(blobSize), followUp = va.state == jav.va.VaState.CONTINUATION && liveText == null)
@@ -192,11 +224,13 @@ fun JavyPanel(
                 val jobs by javy.jobs.collectAsState()
                 AnswerCard(t, Modifier.padding(horizontal = 16.dp), radius = if (floating) 14.dp else 24.dp, jobs = jobs.filter { it.key in t.jobs },
                     searchUrl = { q -> brain?.config?.let { jav.brain.WebSearch.browserUrl(it, q) } }, onSuggestion = javy::useSuggestion,
-                    onPlace = { pl -> javy.send("Tell me more about ${pl.name}") })
+                    onPlace = { pl -> javy.send("Tell me more about ${pl.name}") },
+                    // The home screen (owner: "so much space till the chat & pills"): as tall as the room left, then it scrolls.
+                    maxHeight = if (fill && !onlyRecent) Dp.Infinity else 380.dp)
             }
         }
     }
-    val hintText = if (armed) tr("Tap again to stop") else when (phase) {
+    val hintText = if (armed) tr("Not listening until I'm done · tap again to stop") else when (phase) {
             Phase.OFF -> quietLeft(javy)?.let { tr("Quiet for {0} · tap to talk", it) } ?: tr("Not listening · tap to talk")
             Phase.IDLE -> if (turn == null) tr("Say my name or tap to talk") else null
             Phase.LISTENING -> if (said == null) "Listening…" else null
@@ -287,7 +321,9 @@ private fun ShadowBehind(content: @Composable () -> Unit) {
 /** The white popup: progress lines and what Jav did (icons), then the answer, typed out as it arrives. */
 @Composable
 fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, jobs: List<jav.brain.BackgroundJob> = emptyList(), searchUrl: (String) -> String? = { null },
-               onSuggestion: (jav.brain.Suggestion) -> Unit = {}, onPlace: (jav.brain.Places.Place) -> Unit = {}) {
+               onSuggestion: (jav.brain.Suggestion) -> Unit = {}, onPlace: (jav.brain.Places.Place) -> Unit = {},
+               /** How tall it gets before it scrolls; the home screen gives it all the room it has (owner). */
+               maxHeight: Dp = 380.dp) {
     Surface(modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(if (radius < 20.dp) 8.dp else 18.dp, RoundedCornerShape(radius), ambientColor = Color.Black.copy(alpha = 0.3f)),
         shape = RoundedCornerShape(radius), color = Color.White) {
         // The pills are the last thing in the scrolling part (owner: outside it, they got squashed on the phone when the
@@ -306,7 +342,7 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, jo
             }
         }
         Column(Modifier.animateContentSize(SafeTween())) {
-        Column(Modifier.heightIn(max = 380.dp).verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 18.dp),
+        Column(Modifier.heightIn(max = maxHeight).verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Sent by another Jav (owner: a label only; the brain just gets the request).
             if (turn.from.isNotBlank()) Text(tr("From {0}", turn.from), color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
