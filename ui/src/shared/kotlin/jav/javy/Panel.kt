@@ -274,8 +274,20 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, jo
         // The pills are the last thing in the scrolling part (owner: outside it, they got squashed on the phone when the
         // answer scrolled).
         val pills = turn.status == "done" && turn.suggestions.isNotEmpty()
+        // Owner: "if I was scrolled at the bottom already, auto scroll to the next bottom" as steps come in. Scrolled up
+        // to read = left where it is; back at the bottom = it follows again.
+        val scroll = rememberScrollState()
+        var stick by remember { mutableStateOf(true) }
+        var lastMax by remember { mutableStateOf(0) }
+        LaunchedEffect(scroll) {
+            androidx.compose.runtime.snapshotFlow { scroll.value to scroll.maxValue }.collect { (v, max) ->
+                if (max == Int.MAX_VALUE) return@collect   // not measured yet
+                if (max != lastMax) { lastMax = max; if (stick && v < max) scroll.scrollTo(max) }
+                else stick = v >= max - 24
+            }
+        }
         Column(Modifier.animateContentSize(SafeTween())) {
-        Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 18.dp),
+        Column(Modifier.heightIn(max = 380.dp).verticalScroll(scroll).padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Sent by another Jav (owner: a label only; the brain just gets the request).
             if (turn.from.isNotBlank()) Text(tr("From {0}", turn.from), color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
