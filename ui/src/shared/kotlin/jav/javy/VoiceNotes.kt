@@ -54,6 +54,8 @@ interface VoiceNoteNotices {
  * in the background, 30 s at a time through the VPU's recognizer (live speech still goes in between); "[mm:ss] text" lines
  * in a .txt beside the audio with the same name (owner), or in the folder given.
  */
+private val AUDIO = setOf("wav", "m4a", "mp3", "ogg", "opus", "aac", "flac", "webm", "3gp", "amr")
+
 class VoiceNotes(
     private val home: File,
     private val defaultDir: () -> File,
@@ -71,7 +73,15 @@ class VoiceNotes(
     private val _recording = MutableStateFlow<Recording?>(null)
     val recording: StateFlow<Recording?> = _recording.asStateFlow()
     /** The last note saved (for "discard it", "transcribe it", "play it"). */
-    @Volatile var lastNote: String? = null; private set
+    @Volatile private var lastSaved: String? = null
+    /** The last note saved this run, else the newest audio file in the voice notes folder (owner: "transcribe my latest voice
+     *  note" after a restart said there were none). */
+    var lastNote: String?
+        get() = lastSaved?.takeIf { File(it).isFile } ?: newestInFolder()?.path
+        private set(v) { lastSaved = v }
+    private fun newestInFolder(): File? = runCatching {
+        defaultDir().listFiles()?.filter { it.isFile && it.extension.lowercase() in AUDIO && _recording.value?.path != it.path }?.maxByOrNull { it.lastModified() }
+    }.getOrNull()
 
     private var out: RandomAccessFile? = null
     private var frames: Channel<ShortArray>? = null
@@ -170,7 +180,9 @@ class VoiceNotes(
             runCatching { notices?.recording(null, null) }
             return r.name
         }
-        val last = lastNote?.let(::File)?.takeIf { it.isFile } ?: throw ActionException("no voice note to discard")
+        // Deleting: only the note saved this run, or one from the last 30 min (repeated discards never eat older notes).
+        val last = (lastSaved?.let(::File) ?: newestInFolder()?.takeIf { System.currentTimeMillis() - it.lastModified() < 30 * 60_000 })
+            ?.takeIf { it.isFile } ?: throw ActionException("no recent voice note to discard")
         if (!last.delete()) throw ActionException("couldn't delete ${last.path}")
         lastNote = null
         return last.name

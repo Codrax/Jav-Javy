@@ -230,3 +230,5 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   from the mic stream), converted at stop by `JavyPlatform.encodeAudio` (PC: ffmpeg AAC 64k, else libmp3lame; phone: MediaCodec AAC
   48k + MediaMuxer, `AudioEncode`), the WAV deleted; no encoder = the WAV stays. Transcribing reads either.
 - Settings → **Clear the conversation after** (owner): Never / 10 min / 30 min / 1 h / 2 h / 5 h / 1 day (the brain's `forgetAfterMin`).
+- "The latest voice note" (owner: "transcribe my latest voice note" after a restart said there were none): `VoiceNotes.lastNote` is the
+  note saved this run, else the newest audio file in the voice notes folder. Discard only takes this run's note or one from the last 30 min.
