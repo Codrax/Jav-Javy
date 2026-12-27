@@ -339,7 +339,6 @@ internal val Romanian: Map<String, String> = mapOf(
     "3 more taps to turn on the developer page" to "Încă 3 atingeri pentru pagina de dezvoltator",
     "Javy, by" to "Javy, de la",
     "Hey! Javy is made by me, one developer. And I really did spend quite a few all-nighters working on Jav. So if you could support me, I'd be really grateful! :)" to "Salut! Javy e făcut de mine, un singur dezvoltator. Și chiar am petrecut destule nopți albe lucrând la Jav. Așa că dacă m-ai putea susține, ți-aș fi foarte recunoscător! :)",
-    "Support the developer" to "Susține dezvoltatorul",
     "Not listening until I'm done · tap again to stop" to "Nu ascult până termin · atinge din nou ca să opresc",
     "Fast simple tasks (English)" to "Sarcini simple rapide (engleză)",
     "Known English questions answered at once, without the model (it doesn't even need to be loaded). Everything else goes to the model." to "Întrebări cunoscute în engleză, răspunse imediat, fără model (nici nu trebuie încărcat). Restul ajunge la model.",

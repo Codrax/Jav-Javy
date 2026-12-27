@@ -267,7 +267,7 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - **Branding and support** (owner): Settings starts with "Javy, by" + the Codrut Software logo (`Support.kt` `BrandBanner`; the
   white-letter variant, cropped, 64-colour PNG embedded as base64, decoded by `Pictures.decode`). Under it "Developed by Codrut
   Petculescu" and link pills on the left (Website blue, Contact green, Email me orange, Support me pink, each with an icon). After 3 days of use
-  (`JavySettings.firstUsedAt`, set on first run) a support banner in Settings (red heart, the ask, "Support the developer" pill →
+  (`JavySettings.firstUsedAt`, set on first run) a support banner in Settings (red heart, the ask, "Support me" pill →
   https://go.codrutsoft.com/donate, an X); the phone's home also shows it as the answer card (pills: Support / Not now) while
   nothing is answered. Schedule (`supportNextAt`): X / Not now = the phone asks again on an open 20 h later, the PC in a random
   7–14 days; the support pill = 30 days.

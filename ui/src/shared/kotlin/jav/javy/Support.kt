@@ -136,7 +136,7 @@ private fun SupportPill(javy: Javy, onLight: Boolean) {
         .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.Favorite, null, tint = Heart, modifier = Modifier.size(15.dp))
         Spacer(Modifier.width(6.dp))
-        Text(tr("Support the developer"), color = if (onLight) Color(0xFFB0202A) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(tr("Support me"), color = if (onLight) Color(0xFFB0202A) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 
