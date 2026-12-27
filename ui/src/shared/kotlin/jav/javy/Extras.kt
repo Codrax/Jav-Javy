@@ -463,23 +463,19 @@ internal fun AdvancedScreen(javy: Javy, onBack: () -> Unit) = Screen("Advanced",
             Text(tr("Jav can add places you describe; a popup shows everything before it's sent."), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
             OutlinedButton({ javy.saveBrain(cfg.copy(osmToken = ""), restart = false) }) { Text(tr("Sign out"), color = Color.White) }
         } else {
-            Text(tr("To add places to the map: register an app at openstreetmap.org → My Settings → OAuth 2 applications (not confidential, redirect URI urn:ietf:wg:oauth:2.0:oob, permissions: read preferences and modify the map), then paste its client ID here."),
-                color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
-            var id by remember(cfg) { mutableStateOf(cfg.osmClientId) }
-            OutlinedTextField(id, { id = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Client ID")) })
+            Text(tr("Sign in to add the places you describe to the map."), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
             var code by remember { mutableStateOf("") }
             var opened by remember { mutableStateOf(false) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button({
-                    if (id.trim() != cfg.osmClientId) javy.saveBrain(cfg.copy(osmClientId = id.trim()), restart = false)
                     scope.launch {
-                        kotlinx.coroutines.delay(150)
                         runCatching { b.osm.signInUrl() }.onSuccess { javy.platform.openUrl(it); opened = true; status = "" }.onFailure { status = it.message.orEmpty() }
                     }
-                }, enabled = id.isNotBlank()) { Text(tr("Sign in")) }
+                }) { Text(tr("Sign in")) }
             }
             if (opened) {
-                OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Code from the OpenStreetMap page")) })
+                Text(tr("Allow Jav on the OpenStreetMap page; it comes back here by itself."), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+                OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Or paste the code from the page's address")) })
                 Button({ scope.launch {
                     runCatching { b.osm.finishSignIn(code) }.onSuccess { t -> javy.saveBrain(b.config.copy(osmToken = t), restart = false); code = ""; opened = false; status = "" }
                         .onFailure { status = it.message.orEmpty() }

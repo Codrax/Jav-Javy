@@ -240,8 +240,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   "Javy is up to date", the running Javy isn't touched. Gradle runs with `--build-cache` and the repos' build/ folders stay, so only
   changed modules recompile. Tested with a stand-in gradlew (first / again / module / llama.cpp / GPU off / again).
 - **Advanced settings** (owner, 2026-12-27: "a sub menu … above the logs panel"): Page.ADVANCED (`Extras.kt` AdvancedScreen):
-  signature switches (SMS, chat, email), Proxy Offload (moved from Settings), OpenStreetMap sign-in (the owner's own OAuth client
-  ID, the code pasted back). Volume and Location moved to Customize. The version (`JavyPlatform.version`) at the bottom of Settings.
+  signature switches (SMS, chat, email), Proxy Offload (moved from Settings), OpenStreetMap sign-in (Sign in only: Jav's own OSM app, the browser comes back to the brain's /osm; a pasted code works too
+  ). Volume and Location moved to Customize. The version (`JavyPlatform.version`) at the bottom of Settings.
 - **The + button** (owner): Files, Photos & videos, Camera (phone camera app / PC webcam with ffmpeg), Screenshot (DCM), Text (only
   when the type box is off: shows it for once, `typeBoxTemp`), Audio, Location (DCM location.get). Type box off = only the circle +.
   Picked files: PC stays where it is, phone copied to cache/attachments (`PickActivity`). Chips above the box, in the turn's card.

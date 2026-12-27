@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -207,6 +208,8 @@ class Javy(
         // adding a place to OpenStreetMap waits for the owner's edits (OsmConfirm).
         scope.launch { brain.collect { b -> b?.readLocal = { path -> java.io.File(path).takeIf { it.isFile && it.length() < 25_000_000 }?.readBytes() }
             b?.confirmOsm = { draft -> OsmConfirm.ask(draft) } } }
+        // OpenStreetMap sign-in finished (in the browser, back through the brain's /osm): keep the token.
+        scope.launch { brain.collectLatest { b -> b?.osm?.signedIn?.collect { t -> saveBrain(b.config.copy(osmToken = t), restart = false) } } }
         scope.launch { brain.collect { b -> b?.confirmSend = { action, text ->
             ActionConfirm.ask(jav.dcm.ConfirmRequest(action, kotlinx.serialization.json.JsonObject(emptyMap()), text, "Jav", timeoutMs = 120_000))
         } } }
