@@ -50,6 +50,7 @@ class JavyService : Service() {
         BrainHolder.start(this)
         if (mic) VaHolder.start(this)
         DcmHolder.onAction = { refresh(it) }
+        DcmHolder.extraCapabilities = { listOf(jav.javy.VoiceCapability()) }
         DcmHolder.engine(applicationContext).confirm = jav.javy.ActionConfirm::ask   // "ask" actions: a popup in Javy (before linking)
         DcmHolder.startLinked(this)
         jav.javy.ActionConfirm.onPrompt = { r -> confirmNotification(this, r.text.lines().first()) }
@@ -63,6 +64,7 @@ class JavyService : Service() {
         when (intent?.action) {
             ACTION_TOGGLE -> JavyRuntime.get(this).toggleListening()
             ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
+            ACTION_STOP_RECORDING -> runCatching { JavyRuntime.get(this).voiceNotes.stop() }
         }
         return START_STICKY
     }
@@ -84,6 +86,7 @@ class JavyService : Service() {
         private const val CHANNEL = "javy"
         const val ACTION_TOGGLE = "jav.javy.TOGGLE"
         const val ACTION_STOP = "jav.javy.STOP"
+        const val ACTION_STOP_RECORDING = "jav.javy.STOP_RECORDING"
         @Volatile var running = false
             private set
 

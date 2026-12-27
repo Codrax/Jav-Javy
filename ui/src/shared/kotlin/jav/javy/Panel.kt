@@ -344,12 +344,13 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, jo
 /** One background job: its name, a progress bar, how far (owner: "it will have a progress bar"). */
 @Composable
 private fun JobBar(j: jav.brain.BackgroundJob) {
+    if (j.kind == "recording") { RecordingBar(j); return }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF3F4F8)).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(j.title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(when (j.state) { "running" -> if (j.percent >= 0) "${j.percent} %" else tr("Downloading"); "done" -> tr("Done"); "cancelled" -> tr("Cancelled"); else -> tr("Failed") },
+            Text(when (j.state) { "running" -> if (j.percent >= 0) "${j.percent} %" else tr(if (j.kind == "transcribe") "Transcribing" else "Downloading"); "done" -> tr("Done"); "cancelled" -> tr("Cancelled"); else -> tr("Failed") },
                 color = if (j.state == "failed") Color(0xFFC62828) else Muted, fontSize = 13.sp)
         }
         val bar = Color(0xFF5B6CF0)
@@ -359,8 +360,35 @@ private fun JobBar(j: jav.brain.BackgroundJob) {
             androidx.compose.material3.LinearProgressIndicator({ p }, Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
                 color = if (j.state == "failed") Color(0xFFC62828) else bar, trackColor = Color(0xFFE1E3EC), drawStopIndicator = {})
         }
-        val line = when (j.state) { "running" -> j.detail; "failed" -> j.error.orEmpty(); "done" -> j.path.orEmpty(); else -> "" }
+        val line = when (j.state) { "running" -> if (j.kind == "transcribe") tr("Transcribing") + " · " + j.device else j.detail
+            "failed" -> j.error.orEmpty(); "done" -> j.path.orEmpty(); else -> "" }
         if (line.isNotBlank()) Text(line, color = Muted, fontSize = 12.sp, maxLines = 2)
+    }
+}
+
+/** A voice note being recorded (owner: "a small voice record widget with a blinking red icon and a timestamp"). */
+@Composable
+private fun RecordingBar(j: jav.brain.BackgroundJob) {
+    val live = j.state == "running"
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(live) { while (live) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(250) } }
+    val secs = (((if (live) now else j.endedAt.takeIf { it > 0 } ?: now) - j.startedAt) / 1000).coerceAtLeast(0)
+    val blink = androidx.compose.animation.core.rememberInfiniteTransition("rec")
+    val alpha by blink.animateFloat(1f, 0.15f, androidx.compose.animation.core.infiniteRepeatable(
+        androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse), "recDot")
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFF3F4F8)).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (live) Color(0xFFE53935).copy(alpha = alpha) else Color(0xFFB0B3BE)))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(j.title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(when (j.state) { "running" -> tr("Recording") + " · " + j.device; "done" -> tr("Saved"); "cancelled" -> tr("Discarded"); else -> j.error ?: tr("Failed") },
+                color = if (j.state == "failed") Color(0xFFC62828) else Muted, fontSize = 12.sp, maxLines = 1)
+        }
+        Text(VoiceNotes.stamp(secs * 1000, secs >= 3600), color = if (live) Color(0xFFC62828) else Muted, fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
     }
 }
 

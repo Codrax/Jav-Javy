@@ -75,6 +75,13 @@ interface JavyPlatform {
     fun quit() {}
     /** Jav woke up (wake word, button, tap). The phone opens its assistant overlay ([JavySettings.openOnWake]). */
     fun onWake() {}
+    /** Voice notes (owner): the home folder paths are inside, and the default folder (PC ~/Documents/Voice Notes, phone Recordings/Voice Notes). */
+    val home: java.io.File get() = java.io.File(System.getProperty("user.home"))
+    val voiceNotesDir: java.io.File get() = java.io.File(home, "Documents/Voice Notes")
+    /** Audio that isn't plain WAV (mp3, m4a, ogg…) → 16 kHz mono; null = can't on this device. */
+    fun decodeAudio(f: java.io.File): FloatArray? = null
+    /** The recording / transcription notifications. */
+    val voiceNotices: VoiceNoteNotices? get() = null
 }
 
 /** The blob's mood. */
@@ -147,6 +154,11 @@ class Javy(
 
     /** The assistant button / a tap on the blob opened a session while "listening" is off: stop again after it. */
     @Volatile private var listenOnce = false
+
+    /** Voice notes and transcriptions (owner), reached by the brain through this device's `voice` capability. */
+    val voiceNotes = VoiceNotes(platform.home, { platform.voiceNotesDir }, { va.value }, { vpu.value }, platform::decodeAudio)
+        .also { it.notices = platform.voiceNotices; VoiceNotesHub.notes = it }
+        .also { scope.launch { kotlinx.coroutines.delay(500); runCatching { dcm.value?.capabilitiesChanged() } } }   // voice notes are ready: announced
 
     init {
         // The app's words: the phone's pick, the PC's system language; English where there's no translation.

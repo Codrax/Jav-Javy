@@ -110,6 +110,12 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
         runCatching { TileService.requestListeningState(ctx, ComponentName(ctx, ListenTileService::class.java)) }
     }
 
+    // Voice notes (owner): Recordings/Voice Notes on the phone; other audio (m4a, mp3, ogg…) decoded with MediaCodec.
+    override val home: java.io.File get() = android.os.Environment.getExternalStorageDirectory()
+    override val voiceNotesDir: java.io.File get() = java.io.File(home, "Recordings/Voice Notes")
+    override fun decodeAudio(f: java.io.File): FloatArray? = AudioDecode.decode(f)
+    override val voiceNotices: jav.javy.VoiceNoteNotices by lazy { VoiceNoteNotifications(ctx) }
+
     override fun saveVa(c: VaConfig) = VaHolder.saveConfig(ctx, c)
     override fun saveVpu(c: VpuConfig) = VpuHolder.saveConfig(ctx, c)
     override val models by lazy {

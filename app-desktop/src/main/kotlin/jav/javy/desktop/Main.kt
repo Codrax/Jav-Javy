@@ -236,7 +236,7 @@ fun main(args: Array<String>) {
     val dcm: DcmEngine? = if ("no-dcm" in opts) null else {
         val dir = File(conf, "dcm").apply { mkdirs() }
         val confFile = File(dir, "dcm.conf")
-        val caps = desktopCapabilities()
+        val caps = desktopCapabilities() + jav.javy.VoiceCapability()
         val (loaded, created) = DcmConfigFile.load(confFile, host)
         var cfg = loaded
         var changed = created
@@ -271,6 +271,14 @@ fun main(args: Array<String>) {
     var javyRef: Javy? = null
     val platform = object : JavyPlatform {
         override val kind = "desktop"
+        // Voice notes (owner): ~/Documents/Voice Notes; other audio through ffmpeg when it's there; notify-send notifications.
+        override val voiceNotices by lazy { VoiceNoteNotes { runCatching { javyRef?.voiceNotes?.stop() } } }
+        override fun decodeAudio(f: File): FloatArray? = runCatching {
+            val p = ProcessBuilder("ffmpeg", "-v", "quiet", "-i", f.path, "-f", "s16le", "-ac", "1", "-ar", "16000", "-").redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            val b = p.inputStream.readBytes()
+            if (p.waitFor() != 0 || b.size < 2) null
+            else { val bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN); FloatArray(b.size / 2) { bb.getShort(it * 2) / 32768f } }
+        }.getOrNull()
         @androidx.compose.runtime.Composable override fun ExtraSettings() { javyRef?.let { ShortcutsSection(it) } }
         override val processors = listOf("auto", "gpu", "cpu")
         override val models = jav.brain.ModelStore(brainModels, "desktop")

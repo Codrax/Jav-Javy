@@ -207,3 +207,17 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   asks 4B / 2B / None (suggested by RAM; `--model 2b|4b|none`, `--yes` takes the suggestion). None = no model download, a
   CPU build unless a GPU one is asked for, `JAVY_MODEL=none` for install-linux.sh, and on a first install brain.json starts
   with Proxy Offload on.
+- **Voice notes** (owner, 2026-12-27: "tell it to start recording … Documents/Voice Notes on pc and on android in Recordings/Voice
+  Notes, you can specify another folder … stop recording at any point … not multiple recordings at once … another jav … a .voicediscard
+  … transcribing an audio file … with timestamps … background process with a progressbar … play = open it as a normal file"):
+  `VoiceNotes.kt` (`VoiceNotes`, `VoiceCapability` = device-control capability `voice`: record {folder?} / stop / discard / status /
+  transcribe {path?, to?} / transcribestatus / transcribecancel; PC adds it to `desktopCapabilities()`, the phone through
+  `DcmHolder.extraCapabilities`). Recorded from voice activation's own mic stream (`VoiceActivationEngine.audioTap`), so the wake
+  word still works ("Jav, stop recording"); 16 kHz mono WAV "Voice note <date> <time>.wav". No mic (listening off / quiet) = refused;
+  the mic gone for 3 s mid-note = saved and stopped. Discard deletes the note being recorded, else the last saved one. Transcribing:
+  30 s pieces through `VpuEngine.transcribePiece` (live speech goes in between), "[mm:ss] text" lines in a .txt with the audio's name
+  beside it (owner), or in `to`; WAV read by `Wav`, other formats by `JavyPlatform.decodeAudio` (PC ffmpeg when installed, phone
+  MediaCodec). Widgets (`RecordingBar`: blinking red dot, title, the time running; transcriptions use `JobBar`). Notifications
+  (`JavyPlatform.voiceNotices`): PC `VoiceNoteNotes` (notify-send, Stop button via --wait, a progress one per transcription), phone
+  `VoiceNoteNotifications` (chronometer + Stop → JavyService ACTION_STOP_RECORDING, progress). Other Javs reach it through the proxy
+  like any device action.
