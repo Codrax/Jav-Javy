@@ -14,8 +14,8 @@ android {
         applicationId = "com.codrutsoft.jav.javy"
         minSdk = 29
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.2.4"
+        versionCode = 7
+        versionName = "0.2.5"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
