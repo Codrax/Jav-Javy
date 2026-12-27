@@ -256,7 +256,7 @@ CONF="${XDG_CONFIG_HOME:-$HOME/.config}/javy"
 if [ "$MODEL" = none ] && [ ! -f "$CONF/brain.json" ]; then
     mkdir -p "$CONF"; echo '{"model": {"offload": "on"}}' > "$CONF/brain.json"
 fi
-mkdir -p "$BIN"; ln -sfn "$APP/bin/javy" "$BIN/javy"
+mkdir -p "$BIN"; ln -sfn "$APP/bin/javy" "$BIN/javy"   # install-linux.sh links ~/.local/bin; JAVY_BIN may point elsewhere
 
 bold ""
 bold "Javy is installed."

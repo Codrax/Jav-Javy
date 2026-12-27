@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Installs the PC Javy built by `./gradlew :app-desktop:createDistributable` (owner: ~/Documents/Apps/Javy) and adds it to
-# the app menu. The models go into <target>/data as hard links to the repos' copies (no extra disk space; the installed app
+# Installs the PC Javy built by `./gradlew :app-desktop:createDistributable` where a user's apps go (owner: "the right
+# place, no longer Documents"): ~/.local/share/javy/app (the installer's place too), `javy` in ~/.local/bin, and the app menu. The models go into <target>/data as hard links to the repos' copies (no extra disk space; the installed app
 # keeps working without the repos), or copies when the target is on another filesystem. Re-run it to update: data/ stays.
 #
 #   scripts/install-linux.sh [target] [built app folder]
@@ -8,7 +8,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"        # Jav-Javy
 jav="$(cd "$here/.." && pwd)"                    # the folder with the module repos
-target="${1:-$HOME/Documents/Apps/Javy}"
+target="${1:-${XDG_DATA_HOME:-$HOME/.local/share}/javy/app}"
 built="${2:-$here/app-desktop/build/compose/binaries/main/app/javy}"
 [ -x "$built/bin/javy" ] || { echo "No built app at $built (run ./gradlew :app-desktop:createDistributable)"; exit 1; }
 
@@ -87,6 +87,8 @@ Exec="$target/bin/javy" --type
 Name=Quit
 Exec="$target/bin/javy" --quit
 EOF
+# The `javy` command (javy --wake, --type, --quit …).
+mkdir -p "$HOME/.local/bin"; ln -sfn "$target/bin/javy" "$HOME/.local/bin/javy"
 command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null || true
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q "${icons%/512x512/apps}" 2>/dev/null || true
 echo "Installed to $target ($(du -sh --apparent-size "$target" | cut -f1), models hard-linked where possible)"

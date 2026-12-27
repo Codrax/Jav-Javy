@@ -52,7 +52,7 @@ java -Djava.library.path=../Jav-VPU/app-desktop/build/native:../Jav-Brain/app-de
 ./gradlew :app-android:assembleDebug              # ~250 MB (Whisper model 148 MB, ONNX runtime 36 MB)
 ./gradlew :app-android:pushModel                  # the phone's LLM into Javy's model folder
 ```
-Installed PC app (owner: ~/Documents/Apps/Javy, Linux only for now, Windows skipped): build `:app-desktop:createDistributable`
+Installed PC app (owner: ~/.local/share/javy/app, "the right place, no longer Documents"; `javy` in ~/.local/bin; Linux only for now, Windows skipped): build `:app-desktop:createDistributable`
 (in a scratch copy while a Javy runs: it rebuilds the modules' jars), then `scripts/install-linux.sh [target] [built app]`:
 the app (own Java runtime; libjavwhisper/libjavllama in `$APPDIR/resources`, built for this CPU) + `data/` (models hard-linked
 from the repos: wake words, Whisper base / base.en q8, Kokoro, the brain model in use + its mmproj; Models-page downloads land

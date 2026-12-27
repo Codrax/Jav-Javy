@@ -148,7 +148,7 @@ fun main(args: Array<String>) {
     if ("render-png" !in opts && !SingleInstance.claim(args)) { println("Javy is already running: passed it on."); return }
     if ("render-png" !in opts) LastInput.start()   // for the wake referee: the device in use wins
     if ("quit" in opts) { println("Javy isn't running."); return }
-    // Installed (owner: ~/Documents/Apps/Javy, scripts/install-linux.sh): <install>/data holds Jav-*/models like the repos
+    // Installed (owner: ~/.local/share/javy/app, scripts/install-linux.sh): <install>/data holds Jav-*/models like the repos
     // do, beside the app (<install>/lib/app/resources = the resources folder), so updating the app keeps the models.
     // `run` also gets a resources folder, without a data folder next to it: then the repos are used.
     val installed = System.getProperty("compose.application.resources.dir")?.let { File(it, "../../../data").canonicalFile }
