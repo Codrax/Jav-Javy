@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,6 +82,7 @@ object Support {
 private val Heart = Color(0xFFE5303A)
 
 /** Settings' first thing: "Javy, by" and the logo. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BrandBanner() {
     val logo = remember { Pictures.decode(Support.logoDark) }
@@ -89,9 +92,36 @@ fun BrandBanner() {
             Text(tr("Javy, by"), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
             if (logo != null) Image(logo, "Codrut Software", Modifier.height(32.dp).aspectRatio(1128f / 120f), contentScale = ContentScale.Fit)
             else Text("CODRUT SOFTWARE", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Developed by {0}", "Codrut Petculescu"), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+            // The developer's links (owner): pills with icons, on the left under the logo; Email me orange, Support me pink.
+            val uri = androidx.compose.ui.platform.LocalUriHandler.current
+            androidx.compose.foundation.layout.FlowRow(Modifier.widthIn(max = 302.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (l in LINKS) {
+                    val tone = l.tone
+                    Row(Modifier.clip(RoundedCornerShape(50)).background(tone?.copy(alpha = 0.22f) ?: Color.White.copy(alpha = 0.08f))
+                        .clickable { runCatching { uri.openUri(l.url) } }.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(l.icon, null, tint = tone ?: Color.White.copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(tr(l.label), color = tone ?: Color.White, fontSize = 14.sp, fontWeight = if (tone != null) FontWeight.Medium else FontWeight.Normal)
+                    }
+                }
+            }
         }
     }
 }
+
+/** [tone]: a coloured pill (owner: Email me orange, Support me pink); null = the plain one. */
+private class Link(val label: String, val url: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val tone: Color? = null)
+private val Pink = Color(0xFFFF5FA2)
+private val Orange = Color(0xFFFF9A3C)
+private val LINKS = listOf(
+    Link("Website", "https://www.codrutsoft.com/", OpenInBrowser),
+    Link("Contact", "https://go.codrutsoft.com/contact", Icons.Filled.Person),
+    Link("Email me", "mailto:codrut@codrutsoft.com", Icons.Filled.Email, Orange),
+    Link("Support me", "https://go.codrutsoft.com/support", Icons.Filled.Favorite, Pink),
+)
 
 /** What the support banner and card say. */
 private const val ASK = "Hey! Javy is made by me, one developer. And I really did spend quite a few all-nighters working on Jav. So if you could support me, I'd be really grateful! :)"

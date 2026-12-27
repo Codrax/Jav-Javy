@@ -265,7 +265,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   utterance ends now. Otherwise one tap = the same as the swipe, the overlay stays ("Not listening until I'm done · tap again to
   stop"); a tap once red cancels. A power-button hold / wake on Javy's home screen (`Visible.home`) wakes there, no overlay.
 - **Branding and support** (owner): Settings starts with "Javy, by" + the Codrut Software logo (`Support.kt` `BrandBanner`; the
-  white-letter variant, cropped, 64-colour PNG embedded as base64, decoded by `Pictures.decode`). After 3 days of use
+  white-letter variant, cropped, 64-colour PNG embedded as base64, decoded by `Pictures.decode`). Under it "Developed by Codrut
+  Petculescu" and link pills on the left (Website, Contact, Email me in orange, Support me in pink, each with an icon). After 3 days of use
   (`JavySettings.firstUsedAt`, set on first run) a support banner in Settings (red heart, the ask, "Support the developer" pill →
   https://go.codrutsoft.com/donate, an X); the phone's home also shows it as the answer card (pills: Support / Not now) while
   nothing is answered. Schedule (`supportNextAt`): X / Not now = the phone asks again on an open 20 h later, the PC in a random

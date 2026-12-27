@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -230,16 +229,15 @@ fun JavyPanel(
           }
         }
     }
-    val stretch = fill && !onlyRecent
     val card = @Composable {
         // Gone for good once Jav wakes (a tap, the wake word, the power button) or hears anything (owner).
         if (idleCard != null && wokeAt == shownSince && phase != Phase.LISTENING && phase != Phase.THINKING && !(turn != null && recent) && said == null) idleCard()
-        AnimatedVisibility(turn != null && recent, if (stretch) Modifier.fillMaxHeight() else Modifier,
-            enter = fadeIn() + slideInVertically { if (blobTop) -it / 4 else it / 4 }, exit = fadeOut() + slideOutVertically()) {
+        AnimatedVisibility(turn != null && recent, enter = fadeIn() + slideInVertically { if (blobTop) -it / 4 else it / 4 },
+            exit = fadeOut() + slideOutVertically()) {
             turn?.let { t ->
                 val brain by javy.brain.collectAsState()
                 val jobs by javy.jobs.collectAsState()
-                AnswerCard(t, Modifier.padding(horizontal = 16.dp).then(if (stretch) Modifier.fillMaxHeight() else Modifier), radius = if (floating) 14.dp else 24.dp, jobs = jobs.filter { it.key in t.jobs },
+                AnswerCard(t, Modifier.padding(horizontal = 16.dp), radius = if (floating) 14.dp else 24.dp, jobs = jobs.filter { it.key in t.jobs },
                     searchUrl = { q -> brain?.config?.let { jav.brain.WebSearch.browserUrl(it, q) } }, onSuggestion = javy::useSuggestion,
                     onPlace = { pl -> javy.send("Tell me more about ${pl.name}") },
                     // The home screen (owner: "so much space till the chat & pills"): as tall as the room left, then it scrolls.
@@ -283,9 +281,10 @@ fun JavyPanel(
         }
     }
     // The answer gives way when the screen is full (owner: the type box got squished on the phone by a long answer).
-    // The home screen (owner: "it does not expand until the text area"): an answer takes all the room down to the type box.
+    // The answer is as tall as it needs, up to all the room down to the type box (owner: "it should size to content, but
+    // it can size UP TO that value"); longer, it scrolls inside.
     val cardSlot: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-        if (fill) Box(Modifier.weight(1f, fill = stretch && turn != null && recent)) { card() } else card()
+        if (fill) Box(Modifier.weight(1f, fill = false)) { card() } else card()
     }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // The answer gets all the room left (owner: it shared it half and half with an empty spacer, so it stayed small and
@@ -568,7 +567,7 @@ private val SaveIcon: ImageVector = ImageVector.Builder("Save", 24.dp, 24.dp, 24
     fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
 
 /** Material's "open in new" (only the core icons are bundled). */
-private val OpenInBrowser: ImageVector = ImageVector.Builder("OpenInNew", 24.dp, 24.dp, 24f, 24f).addPath(
+internal val OpenInBrowser: ImageVector = ImageVector.Builder("OpenInNew", 24.dp, 24.dp, 24f, 24f).addPath(
     androidx.compose.ui.graphics.vector.addPathNodes("M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"),
     fill = androidx.compose.ui.graphics.SolidColor(Color.Black)).build()
 
