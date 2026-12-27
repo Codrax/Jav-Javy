@@ -27,4 +27,6 @@ includeBuild("../Jav-Brain")
 includeBuild("../Jav-DCM")
 includeBuild("../Jav-Output")
 
-include(":ui", ":app-android", ":app-desktop")
+include(":ui", ":app-desktop")
+// Linux installer (Jav-Javy/installer): -Pjav.desktopOnly=true builds the PC app with no Android SDK / NDK.
+if (providers.gradleProperty("jav.desktopOnly").orNull != "true") include(":app-android")

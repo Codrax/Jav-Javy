@@ -34,7 +34,12 @@ link "$jav/Jav-Output/models/kokoro-int8-multi-lang-v1_0"      "$d/Jav-Output/mo
 # The headless Chromium the brain reads hard pages with (Jav-Brain/scripts/fetch-chromium.sh), when fetched.
 [ -d "$jav/Jav-Brain/chromium" ] && link "$jav/Jav-Brain/chromium" "$d/Jav-Brain/chromium"
 # The brain: the model in use (and its image model); others download from Settings → Brain → Models into data/.
-model="$(python3 -c 'import json,os; print(json.load(open(os.path.expanduser("~/.config/javy/brain.json")))["model"]["path"])' 2>/dev/null || echo llm/Qwen3.5-4B-Q4_K_M.gguf)"
+# JAVY_MODEL (the installer's pick), else the one in Settings, else the 4B or the 2B, whichever is there.
+model="${JAVY_MODEL:-$(python3 -c 'import json,os; print(json.load(open(os.path.expanduser("~/.config/javy/brain.json")))["model"]["path"])' 2>/dev/null || true)}"
+if [ -z "$model" ]; then
+    model=llm/Qwen3.5-4B-Q4_K_M.gguf
+    [ -e "$jav/Jav-Brain/models/$model" ] || model=llm/Qwen3.5-2B-Q4_K_M.gguf
+fi
 link "$jav/Jav-Brain/models/$model"                             "$d/Jav-Brain/models/$model"
 fam="$(basename "$model" | sed -E 's/-Q[0-9].*//')"
 for mm in "$jav/Jav-Brain/models/$(dirname "$model")/$fam"-mmproj*.gguf; do
