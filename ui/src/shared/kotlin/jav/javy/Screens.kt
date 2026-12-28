@@ -397,7 +397,7 @@ internal fun Screen(title: String, onBack: (() -> Unit)?, content: @Composable (
 }
 
 @Composable
-fun Section(title: String, trailing: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+fun Section(title: String, trailing: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) = Findable(title) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr(title), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -408,7 +408,7 @@ fun Section(title: String, trailing: (@Composable () -> Unit)? = null, content: 
 }
 
 @Composable
-fun SwitchRow(title: String, detail: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+fun SwitchRow(title: String, detail: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) = Findable(title) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(tr(title), color = if (enabled) Color.White else Color.Gray, fontSize = 16.sp)
@@ -441,6 +441,10 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
     val vpuEngine by javy.vpu.collectAsState()
     val brain by javy.brain.collectAsState()
     val dcm by javy.dcm.collectAsState()
+
+    // Search (owner: "a search feature on phone and pc for all these features"): while typing, the results stand in for the page.
+    var query by remember { mutableStateOf("") }
+    if (SettingsSearch(javy, query, { query = it }) { p -> if (p != Page.SETTINGS) onModels(p) }) return@Screen
 
     BrandBanner()
     SupportBanner(javy)
@@ -482,7 +486,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
         val va by e.config.collectAsState()
         Section("Voice") {
             var thr by remember(va) { mutableStateOf(va.thresholdFor("jav")) }
-            Text(tr("Wake word sensitivity: {0} %", ((1 - thr) * 100).toInt()), color = Color.White, fontSize = 15.sp)
+            Findable("Wake word sensitivity") { Text(tr("Wake word sensitivity: {0} %", ((1 - thr) * 100).toInt()), color = Color.White, fontSize = 15.sp) }
             if (va.trainedThresholds.isNotEmpty()) Text(tr("Words trained on your voice keep their own: {0}", va.trainedThresholds.keys.joinToString { wakeWordName(it) }),
                 color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
             Slider(1 - thr, { thr = 1 - it }, valueRange = 0.05f..0.7f, onValueChangeFinished = {
@@ -493,13 +497,14 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
                 e.updateConfig(c); javy.platform.saveVa(c)
             })
             var follow by remember(va) { mutableStateOf(va.continuationWindowMs / 1000f) }
-            Text(tr("Follow-up window: {0} s", follow.toInt()), color = Color.White, fontSize = 15.sp)
-            Slider(follow, { follow = it }, valueRange = 5f..60f, onValueChangeFinished = {
+            Findable("Follow-up window") { Text(if (follow.toInt() == 0) tr("Follow-up window: off") else tr("Follow-up window: {0} s", follow.toInt()), color = Color.White, fontSize = 15.sp) }
+            // Down to 0 (owner: "if you don't want that"): the conversation ends when you stop talking, unless Jav asks something.
+            Slider(follow, { follow = it }, valueRange = 0f..60f, onValueChangeFinished = {
                 val c = va.copy(continuationWindowMs = (follow * 1000).toLong()); e.updateConfig(c); javy.platform.saveVa(c)
             })
             // Which microphone (owner: "does it use my earbud's microphone?": it didn't, the phone's own was used).
             if (javy.platform.kind == "android") {
-                Text(tr("Microphone"), color = Color.White, fontSize = 15.sp)
+                Findable("Microphone") { Text(tr("Microphone"), color = Color.White, fontSize = 15.sp) }
                 Choice(listOf("auto" to "Auto", "headset" to "Earbuds too", "phone" to "Phone"), va.mic) { m ->
                     val c = va.copy(mic = m); e.updateConfig(c); javy.platform.saveVa(c)
                 }
@@ -517,7 +522,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
         Section("Speech recognition") {
             // Its own processor, apart from the brain's: speech on the NPU and the brain on the CPU works, or the reverse.
             if (javy.platform.vpuProcessors.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tr("Processor"), color = Color.White, fontSize = 16.sp)
+                Findable("Speech processor") { Text(tr("Processor"), color = Color.White, fontSize = 16.sp) }
                 Dropdown(javy.platform.vpuProcessors, vpu.processor) { p ->
                     if (p != vpu.processor) { val c = vpu.copy(processor = p); javy.platform.saveVpu(c); javy.platform.restartVpu() }
                 }
@@ -528,7 +533,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
                 val c = vpu.copy(fastFinals = on); e.updateConfig(c); javy.platform.saveVpu(c)
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tr("Spoken languages"), color = Color.White, fontSize = 16.sp)
+                Findable("Spoken languages") { Text(tr("Spoken languages"), color = Color.White, fontSize = 16.sp) }
                 SpokenLanguages(vpu.languages) { ls ->
                     val c = vpu.copy(language = ls.joinToString(","))
                     val newModel = c.modelFile != vpu.modelFile
@@ -567,7 +572,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
                     images.firstOrNull { it.installed }?.entry?.name ?: tr("None installed")) { onModels(Page.IMAGE_MODELS) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tr("Processor"), color = Color.White, fontSize = 16.sp)
+                Findable("Brain processor") { Text(tr("Processor"), color = Color.White, fontSize = 16.sp) }
                 Dropdown(javy.platform.processors, processor) { processor = it }
             }
             SaveButton(processor != cfg.model.processor, "Save & reload") {
@@ -672,7 +677,7 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
             if (asking) PairDialog(onDismiss = { asking = false }) { password -> javy.platform.pairProxy(url.trim(), pin.trim(), password).also { if (it == null) { asking = false; connect() } } }
             // The proxy's clients (owner): view, add, remove; the password is asked when it opens and not kept.
             var managing by remember { mutableStateOf(false) }
-            if (cfg.capUrl.isNotBlank()) OutlinedButton({ managing = true }) { Text(tr("Manage clients"), color = Color.White) }
+            if (cfg.capUrl.isNotBlank()) Findable("Manage clients") { OutlinedButton({ managing = true }) { Text(tr("Manage clients"), color = Color.White) } }
             if (managing) ProxyClientsDialog(cfg.capUrl, cfg.capFingerprint,
                 own = listOfNotNull(dcm?.config?.value?.uuid?.let { it.lowercase() to "this device" }).toMap(),
                 onDismiss = { managing = false })
@@ -880,7 +885,7 @@ internal fun Dropdown(options: List<String>, selected: String, label: (String) -
 
 /** A row that opens another page: title, what's chosen there, an arrow. */
 @Composable
-internal fun PageRow(title: String, sub: String, onClick: () -> Unit) =
+internal fun PageRow(title: String, sub: String, onClick: () -> Unit) = Findable(title) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -889,6 +894,7 @@ internal fun PageRow(title: String, sub: String, onClick: () -> Unit) =
         }
         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.rotate(180f))
     }
+}
 
 // ---------------------------------------------------------------------------------------------------- Customize
 
@@ -921,8 +927,8 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?, onTrain: () -> Un
         Section("Identity") {
             var name by remember(cfg) { mutableStateOf(cfg.name) }
             var gender by remember(cfg) { mutableStateOf(cfg.gender) }
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(tr("Name")) }, singleLine = true)
-            Text(tr("Gender"), color = Color.White, fontSize = 16.sp)
+            Findable("Name") { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(tr("Name")) }, singleLine = true) }
+            Findable("Gender") { Text(tr("Gender"), color = Color.White, fontSize = 16.sp) }
             Choice(listOf("" to "Not set", "male" to "Male", "female" to "Female", "neutral" to "Neutral"), gender) { gender = it }
             SaveButton(name.trim() != cfg.name || gender != cfg.gender) {
                 javy.saveBrain(cfg.copy(name = name.trim().ifEmpty { "Jav" }, gender = gender), restart = false)
@@ -949,7 +955,7 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?, onTrain: () -> Un
                 }
             }
             var speed by remember(oc.speed) { mutableStateOf(oc.speed) }
-            Text(tr("Speed: {0} %", (speed * 100).toInt()), color = Color.White, fontSize = 15.sp)
+            Findable("Voice speed") { Text(tr("Speed: {0} %", (speed * 100).toInt()), color = Color.White, fontSize = 15.sp) }
             Slider(speed, { speed = it }, valueRange = 0.8f..1.3f, onValueChangeFinished = { set(oc.copy(speed = (speed * 20).toInt() / 20f)) })
         }
     }
@@ -962,13 +968,13 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?, onTrain: () -> Un
         Section("Volume") {
             // Both up to 150 % (owner); past 100 % the slider turns red-orange.
             var vol by remember(oc.volume) { mutableStateOf(oc.volume) }
-            Text(tr("Voice: {0} %", (vol * 100).toInt()), color = if (vol > 1.001f) BOOST else Color.White, fontSize = 15.sp)
+            Findable("Voice volume") { Text(tr("Voice: {0} %", (vol * 100).toInt()), color = if (vol > 1.001f) BOOST else Color.White, fontSize = 15.sp) }
             BoostSlider(vol, { vol = it }, {
                 val c = oc.copy(volume = Math.round(vol * 20) / 20f); o.updateConfig(c); javy.platform.saveOutput(c)
                 if (c.volume > 0f && c.enabled) volScope.launch { o.stop(); o.say(tr("This loud."), c.voice) }
             })
             var chime by remember(s.chimeVolume) { mutableStateOf(s.chimeVolume) }
-            Text(tr("Activation sound: {0} %", (chime * 100).toInt()), color = if (chime > 1.001f) BOOST else Color.White, fontSize = 15.sp)
+            Findable("Activation sound") { Text(tr("Activation sound: {0} %", (chime * 100).toInt()), color = if (chime > 1.001f) BOOST else Color.White, fontSize = 15.sp) }
             BoostSlider(chime, { chime = it }, {
                 val v = Math.round(chime * 20) / 20f
                 javy.updateSettings { it.copy(chimeVolume = v) }
@@ -977,7 +983,7 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?, onTrain: () -> Un
             // Other sound while Jav talks (owner: "none / lower volume / mute / pause when talking and music on").
             val modes = o.music?.modes ?: listOf("none")
             if (modes.size > 1) {
-                Text(tr("Music while Jav talks"), color = Color.White, fontSize = 15.sp)
+                Findable("Music while Jav talks") { Text(tr("Music while Jav talks"), color = Color.White, fontSize = 15.sp) }
                 val names = mapOf("none" to "Leave it", "lower" to "Lower the volume", "mute" to "Mute", "pause" to "Pause")
                 Choice(modes.map { it to (names[it] ?: it) }, oc.music.takeIf { it in modes } ?: "none") { m ->
                     val c = oc.copy(music = m); o.updateConfig(c); javy.platform.saveOutput(c)
@@ -1018,7 +1024,7 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?, onTrain: () -> Un
             SwitchRow("Suggestion pills", null, bc.suggestions) { on -> javy.saveBrain(bc.copy(suggestions = on), restart = false) }
         }
         if (javy.platform.kind == "android") Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Blob position"), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Findable("Blob position", Modifier.weight(1f)) { Text(tr("Blob position"), color = Color.White, fontSize = 16.sp) }
             Choice(listOf("bottom" to "Bottom", "top" to "Top"), s.blobPosition) { p -> javy.updateSettings { it.copy(blobPosition = p) } }
         }
     }

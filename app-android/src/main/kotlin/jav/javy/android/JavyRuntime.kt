@@ -323,7 +323,7 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
             val held = remember(tick) { AssistantRole.held(a) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(tr("Default assistant"), color = Color.White, fontSize = 16.sp)
+                    jav.javy.Findable("Default assistant") { Text(tr("Default assistant"), color = Color.White, fontSize = 16.sp) }
                     Text(if (held) tr("Javy opens when you hold the power button or use the assist gesture.") else tr("Not set: another assistant opens."),
                         color = Color.White.copy(alpha = 0.5f), fontSize = 13.sp)
                 }

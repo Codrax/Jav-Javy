@@ -46,18 +46,18 @@ internal fun wakeWordName(label: String) = when (label) {
     else -> label.replaceFirstChar { it.uppercase() }
 }
 
-/** Ten ways of saying it (owner: "you have to say like 10 phrases"): the range Jav will hear it in day to day. */
+/** Ten ways of saying it (owner: "you have to say like 10 phrases"): how (small, translated) and what (big, as Jav hears it). */
 private val PROMPTS = listOf(
-    "Say \"{0}\" the way you normally would",
-    "Again, a little quieter",
-    "Say \"Hey {0}\"",
-    "Say \"{0}, what time is it?\"",
-    "Say it from arm's length",
-    "Say it quickly",
-    "Say it slowly",
-    "Say it turned away from the microphone",
-    "Say it a little louder",
-    "One last time, normally",
+    "The way you normally would" to "{0}",
+    "A little quieter" to "{0}",
+    "Normally" to "Hey {0}",
+    "With a request after it" to "{0}, what time is it?",
+    "From arm's length" to "{0}",
+    "Quickly" to "{0}",
+    "Slowly" to "{0}",
+    "Turned away from the microphone" to "{0}",
+    "A little louder" to "{0}",
+    "One last time, normally" to "{0}",
 )
 
 /**
@@ -128,7 +128,10 @@ internal fun WakeTrainingScreen(javy: Javy, onBack: () -> Unit) = Screen("Train 
             if (index + 1 >= PROMPTS.size) { running = false; resume() } else index++
         }
         Section("Try {0} of {1}".let { tr(it, index + 1, PROMPTS.size) }) {
-            Text(tr(PROMPTS[index], name), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, lineHeight = 28.sp)
+            // How to say it (small) above what to say (big, bold; owner: "so it's a bit clearer").
+            val (how, what) = PROMPTS[index]
+            Text(tr(how), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
+            Text("\u201C" + what.replace("{0}", name) + "\u201D", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp)
             Text(tr(if (listening) "Listening…" else "Get ready…"), color = Color.White.copy(alpha = 0.55f), fontSize = 13.sp)
             LinearProgressIndicator(progress = { live.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
                 color = if (live >= before) Color(0xFF4CAF50) else Color(0xFF6E56CF), trackColor = Color.White.copy(alpha = 0.1f))

@@ -296,3 +296,11 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   word disabled in the running config only), each try's peak score is kept (until speech then 0.9 s of quiet, at most 7 s), and
   `WakeCalibration` sets that word's threshold (`VaConfig.trainedThresholds`, saved only on Save; "Forget the training"). Words
   trained this way ignore the sensitivity slider, which now sets every other word (it used to move "jav" only).
+- **Settings search** (owner, 2026-12-28: "a search feature on phone and pc for all these features, when you click a search result, it takes
+  you to the page, scrolls and highlights the item"): the box at the top of Settings (phone tab and PC window; while typing the results
+  stand in for the page). `Find.kt`: `ENTRIES` (English titles, page, section, search words, phone / PC only) + every fast-task category
+  + every What Jav can do card; matched accent-free on the title, its translation, the section, the page and the words. A tap sets
+  `Find.target` and opens the page; the `Findable` with that key (Section, SwitchRow and PageRow are Findable by their title; sliders,
+  choices and buttons are wrapped by hand) scrolls itself into view and glows in the theme colour for ~3 s. The fast-task list and an
+  ability card open themselves for their result. A new setting needs its line in `ENTRIES` (and a Findable when it isn't a Section /
+  SwitchRow / PageRow).

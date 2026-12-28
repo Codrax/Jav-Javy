@@ -451,6 +451,9 @@ internal fun FastTasksSection(javy: Javy) {
     val b = brain ?: return
     val cfg = remember(tick, b) { b.config }
     var open by remember { mutableStateOf(false) }
+    // A search result for one of the categories opens the list (Find.kt).
+    val target by Find.target.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(target) { if (jav.brain.FastTasks.CATEGORIES.any { it.title == target }) open = true }
     Section("Fast simple tasks (English)") {
         val cats = jav.brain.FastTasks.CATEGORIES
         val on = cats.count { b.fastOn(it.id) }

@@ -170,7 +170,11 @@ fun AbilitiesScreen(javy: Javy, onBack: (() -> Unit)?, onRun: (String) -> Unit) 
 @Composable
 private fun AbilityCard(a: Ability, available: Boolean, accent: Color, onRun: (String) -> Unit) {
     var open by rememberSaveable(a.title) { mutableStateOf(false) }
+    // Opened by a search result (Find.kt).
+    val target by Find.target.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(target) { if (target == a.title) open = true }
     val dim = if (available) 1f else 0.5f
+    Findable(a.title) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).animateContentSize(SafeTween())) {
         Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(accent.copy(alpha = 0.25f * dim)), contentAlignment = Alignment.Center) {
@@ -194,4 +198,5 @@ private fun AbilityCard(a: Ability, available: Boolean, accent: Color, onRun: (S
         }
     }
     Spacer(Modifier.height(0.dp))
+    }
 }
