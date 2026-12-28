@@ -736,10 +736,15 @@ private fun LevelRow(c: jav.dcm.CapabilityInfo, d: jav.dcm.DcmEngine) {
         }
         if (open) Column(Modifier.padding(start = 16.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             c.actionLevels.forEach { (action, level) ->
+                // Greyed out where this device can't do it (owner: alarms the clock app doesn't take), with why.
+                val missing = c.unavailableActions[action]
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(action.substringAfter('.'), color = Color.White.copy(alpha = if (c.level == jav.dcm.Levels.OFF) 0.4f else 0.8f),
-                        fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    LevelSelect(level, enabled = c.level != jav.dcm.Levels.OFF) { d.setLevel(action, it) }
+                    Column(Modifier.weight(1f)) {
+                        Text(action.substringAfter('.'), color = Color.White.copy(alpha = if (c.level == jav.dcm.Levels.OFF || missing != null) 0.4f else 0.8f),
+                            fontSize = 14.sp)
+                        if (missing != null) Text(tr("Not possible here: {0}", missing), color = Color.White.copy(alpha = 0.4f), fontSize = 12.sp, lineHeight = 15.sp)
+                    }
+                    LevelSelect(level, enabled = c.level != jav.dcm.Levels.OFF && missing == null) { d.setLevel(action, it) }
                 }
             }
         }

@@ -280,3 +280,6 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   devices and clients (online dot, platform, actions), the modules' state (Wake / Cancel / Copy), and a switch-off button.
 - Waking by hand (orbs, power button, tray Talk) while Jav still speaks stops its voice first (`Javy.wake` → `Supervisor.stopSpeaking`
   + output stop; owner). The phone's support card leaves for good on the first wake after the home screen opened (`wokeAt`).
+- Alarms (owner, 2026-12-28): the phone's device control has `alarm` (view / create / edit / delete, delete Ask; Jav-DCM Alarms.kt).
+  Settings → Allowed on this device greys out an action the phone can't do, with why (`CapabilityInfo.unavailableActions`,
+  "Not possible here: …"); the brain never sees it.
