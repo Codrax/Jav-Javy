@@ -283,3 +283,5 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
 - Alarms (owner, 2026-12-28): the phone's device control has `alarm` (view / create / edit / delete, delete Ask; Jav-DCM Alarms.kt).
   Settings → Allowed on this device greys out an action the phone can't do, with why (`CapabilityInfo.unavailableActions`,
   "Not possible here: …"); the brain never sees it.
+- Timers, stopwatch, world clock (owner, 2026-12-28): device control's `timer` / `stopwatch`, the brain's `time.in`; cards on What Jav
+  can do ("Alarms, timers and stopwatch", "World clock") and fast-task switches.

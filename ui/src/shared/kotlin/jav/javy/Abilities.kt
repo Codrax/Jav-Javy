@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -87,6 +89,11 @@ val ABILITIES = listOf(
         listOf("What's in this picture?", "Summarize this PDF", "Transcribe this recording"), emptyList()),
     Ability(Icons.Filled.Build, "Math, units and money", "Calculations, unit conversions and exchange rates",
         listOf("What's 17 percent of 2340?", "Convert 5 miles to kilometers", "How much is 100 euros in dollars?"), listOf("math.calc", "units.convert", "exchange.convert")),
+    Ability(Icons.Filled.Notifications, "Alarms, timers and stopwatch", "Alarms and timers in the phone's clock app (the PC has its own timers), a stopwatch on any device",
+        listOf("Wake me up at 7 tomorrow", "Set a timer for 10 minutes", "Start the stopwatch", "What alarms do I have?"),
+        listOf("alarm.createalarm", "timer.settimer", "stopwatch.start")),
+    Ability(Icons.Filled.Place, "World clock", "The time anywhere in the world and how far ahead or behind you it is",
+        listOf("What time is it in Tokyo?", "What's the time difference with New York?"), listOf("time.in")),
     Ability(Icons.Filled.Lock, "Passwords and random picks", "Passwords, PINs, names, numbers, coin flips and dice",
         listOf("Make me a 16 character password", "Flip a coin", "Give me 10 random names"), listOf("random.generate")),
     Ability(Icons.Filled.Favorite, "Memory", "Remembers what you tell it about yourself, and forgets on request",
