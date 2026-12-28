@@ -124,7 +124,7 @@ class Javy(
     val output: StateFlow<jav.output.OutputEngine?> = kotlinx.coroutines.flow.MutableStateFlow(null),
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val _settings = MutableStateFlow(initial)
+    private val _settings = MutableStateFlow(initial).also { Chime.gain = initial.chimeVolume }
     val settings: StateFlow<JavySettings> = _settings.asStateFlow()
 
     val vaSnapshot: StateFlow<EngineSnapshot> = va.flatMapLatest { it?.snapshot ?: flowOf(EngineSnapshot()) }
@@ -214,7 +214,7 @@ class Javy(
         scope.launch { brain.collect { b -> b?.readLocal = { path -> java.io.File(path).takeIf { it.isFile && it.length() < 25_000_000 }?.readBytes() }
             b?.confirmOsm = { draft -> OsmConfirm.ask(draft) }
             // Fast simple tasks (owner): on by default on phones and low-end devices, off elsewhere.
-            b?.fastDefault = platform.kind == "android" || platform.lowEnd } }
+            b?.fastDefault = platform.kind == "android" || platform.lowEnd; b?.fastEverywhere = true } }
         // OpenStreetMap sign-in finished (in the browser, back through the brain's /osm): keep the token.
         scope.launch { brain.collectLatest { b -> b?.osm?.signedIn?.collect { t -> saveBrain(b.config.copy(osmToken = t), restart = false) } } }
         scope.launch { brain.collect { b -> b?.confirmSend = { action, text ->
@@ -303,6 +303,7 @@ class Javy(
 
     fun updateSettings(f: (JavySettings) -> JavySettings) {
         _settings.update(f)
+        Chime.gain = _settings.value.chimeVolume
         platform.saveSettings(_settings.value)
     }
 

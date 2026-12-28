@@ -453,7 +453,7 @@ internal fun FastTasksSection(javy: Javy) {
     var open by remember { mutableStateOf(false) }
     Section("Fast simple tasks (English)") {
         val cats = jav.brain.FastTasks.CATEGORIES
-        val on = cats.count { cfg.fastTasks[it.id] ?: b.fastDefault }
+        val on = cats.count { b.fastOn(it.id) }
         Text(tr("Known English questions answered at once, without the model (it doesn't even need to be loaded). Everything else goes to the model."),
             color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -463,7 +463,7 @@ internal fun FastTasksSection(javy: Javy) {
         }
         TextButton({ open = !open }) { Text(if (open) tr("Hide the list") else tr("Show the list")) }
         if (open) for (c in cats) {
-            SwitchRow(c.title, c.examples.joinToString(" · ") { "\"$it\"" }, cfg.fastTasks[c.id] ?: b.fastDefault) { v ->
+            SwitchRow(c.title, c.examples.joinToString(" · ") { "\"$it\"" }, b.fastOn(c.id)) { v ->
                 javy.saveBrain(b.config.copy(fastTasks = b.config.fastTasks + (c.id to v)), restart = false)
             }
         }

@@ -192,6 +192,7 @@ fun main(args: Array<String>) {
     val outputFile = File(conf, "output.json")
     val outputCfg = load(outputFile, jav.output.OutputConfig.serializer(), jav.output.OutputJson, File(root, "Jav-Output/output-config.json")) ?: jav.output.OutputConfig()
     val output = jav.output.OutputEngine(outputCfg, jav.output.MissingTts("loading"), jav.output.JavaSoundSink()) { log("voice", "INFO", it) }
+    output.music = jav.output.DesktopMusic { log("voice", "INFO", it) }
     runCatching { jav.output.OutputServer(output) { log("voice", "INFO", it) }.start(outputCfg.listenHost, outputCfg.listenPort) }
         .onFailure { e -> log("voice", "ERROR", "port ${outputCfg.listenPort}: ${e.message}") }
     scope.launch(Dispatchers.IO) {
@@ -319,7 +320,7 @@ fun main(args: Array<String>) {
                 run = startBrain(c); runFlow.value = run; brainFlow.value = run.brain
             }
         }
-        override fun playChime(id: String) = playPcm(Chime.pcm(id), Chime.RATE)
+        override fun playChime(id: String) = playPcm(Chime.scaled(id), Chime.RATE)
         override fun openSettings() { settingsOpen.value = true; settingsAsked.value++ }
         override val version: String get() = System.getProperty("jpackage.app-version").orEmpty()
         // Low-end (owner: fast simple tasks on by default): under 8 GB of memory or 4 cores and fewer.

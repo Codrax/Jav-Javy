@@ -490,6 +490,18 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
             Slider(follow, { follow = it }, valueRange = 5f..60f, onValueChangeFinished = {
                 val c = va.copy(continuationWindowMs = (follow * 1000).toLong()); e.updateConfig(c); javy.platform.saveVa(c)
             })
+            // Which microphone (owner: "does it use my earbud's microphone?": it didn't, the phone's own was used).
+            if (javy.platform.kind == "android") {
+                Text(tr("Microphone"), color = Color.White, fontSize = 15.sp)
+                Choice(listOf("auto" to "Auto", "headset" to "Earbuds too", "phone" to "Phone"), va.mic) { m ->
+                    val c = va.copy(mic = m); e.updateConfig(c); javy.platform.saveVa(c)
+                }
+                Text(tr(when (va.mic) {
+                    "headset" -> "Bluetooth earbuds' microphone when connected: they stay in call mode while Jav listens for its name, so music on them sounds worse"
+                    "phone" -> "Always the phone's own microphone"
+                    else -> "A wired or USB headset's microphone when plugged in, else the phone's (Bluetooth music stays clear)"
+                }), color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
+            }
         }
     }
 
@@ -941,12 +953,29 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Customi
         val oc by o.config.collectAsState()
         val volScope = rememberCoroutineScope()
         Section("Volume") {
+            // Both up to 150 % (owner); past 100 % the slider turns red-orange.
             var vol by remember(oc.volume) { mutableStateOf(oc.volume) }
-            Text(tr("Voice: {0} %", (vol * 100).toInt()), color = Color.White, fontSize = 15.sp)
-            Slider(vol, { vol = it }, valueRange = 0f..1f, onValueChangeFinished = {
-                val c = oc.copy(volume = (vol * 20).toInt() / 20f); o.updateConfig(c); javy.platform.saveOutput(c)
+            Text(tr("Voice: {0} %", (vol * 100).toInt()), color = if (vol > 1.001f) BOOST else Color.White, fontSize = 15.sp)
+            BoostSlider(vol, { vol = it }, {
+                val c = oc.copy(volume = Math.round(vol * 20) / 20f); o.updateConfig(c); javy.platform.saveOutput(c)
                 if (c.volume > 0f && c.enabled) volScope.launch { o.stop(); o.say(tr("This loud."), c.voice) }
             })
+            var chime by remember(s.chimeVolume) { mutableStateOf(s.chimeVolume) }
+            Text(tr("Activation sound: {0} %", (chime * 100).toInt()), color = if (chime > 1.001f) BOOST else Color.White, fontSize = 15.sp)
+            BoostSlider(chime, { chime = it }, {
+                val v = Math.round(chime * 20) / 20f
+                javy.updateSettings { it.copy(chimeVolume = v) }
+                if (v > 0f) runCatching { javy.platform.playChime(s.wakeSound) }
+            })
+            // Other sound while Jav talks (owner: "none / lower volume / mute / pause when talking and music on").
+            val modes = o.music?.modes ?: listOf("none")
+            if (modes.size > 1) {
+                Text(tr("Music while Jav talks"), color = Color.White, fontSize = 15.sp)
+                val names = mapOf("none" to "Leave it", "lower" to "Lower the volume", "mute" to "Mute", "pause" to "Pause")
+                Choice(modes.map { it to (names[it] ?: it) }, oc.music.takeIf { it in modes } ?: "none") { m ->
+                    val c = oc.copy(music = m); o.updateConfig(c); javy.platform.saveOutput(c)
+                }
+            }
         }
     }
 

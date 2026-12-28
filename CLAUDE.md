@@ -285,3 +285,8 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   "Not possible here: …"); the brain never sees it.
 - Timers, stopwatch, world clock (owner, 2026-12-28): device control's `timer` / `stopwatch`, the brain's `time.in`; cards on What Jav
   can do ("Alarms, timers and stopwatch", "World clock") and fast-task switches.
+- Customize → Volume (owner, 2026-12-28): the voice and the activation sound (`JavySettings.chimeVolume`, `Chime.scaled`) both go to
+  150 %; past 100 % the slider's bar, thumb and that part of the track are red-orange (`BoostSlider`). "Music while Jav talks":
+  Leave it / Lower the volume / Mute / Pause (Jav-Output `OutputConfig.music`, `MusicControl`: PC = pactl on other apps'
+  streams + playerctl pause; phone = audio focus, no Mute there). Settings → Voice → Microphone (phone): Auto / Earbuds too /
+  Phone (Jav-VPU-VoiceActivation `VaConfig.mic`). Reply text (answer, step labels and updates) is selectable (SelectionContainer).

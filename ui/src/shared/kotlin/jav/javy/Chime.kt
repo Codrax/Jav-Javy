@@ -22,6 +22,16 @@ object Chime {
 
     private val cache = HashMap<String, ShortArray>()
 
+    /** Loudness for [scaled] (JavySettings.chimeVolume), 0..1.5. */
+    @Volatile var gain = 1f
+
+    /** [pcm] at [gain] (clipped). */
+    fun scaled(id: String): ShortArray {
+        val p = pcm(id); val g = gain
+        if (g == 1f) return p
+        return ShortArray(p.size) { (p[it] * g).toInt().coerceIn(-32768, 32767).toShort() }
+    }
+
     /** The default sound (the first one Javy had). */
     val pcm: ShortArray get() = pcm("crystal")
 

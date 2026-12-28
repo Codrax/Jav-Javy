@@ -208,7 +208,7 @@ private class AndroidPlatform(private val ctx: Context) : JavyPlatform {
     override fun playChime(id: String) {
         Thread {
             runCatching {
-                val pcm = Chime.pcm(id)
+                val pcm = Chime.scaled(id)
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())

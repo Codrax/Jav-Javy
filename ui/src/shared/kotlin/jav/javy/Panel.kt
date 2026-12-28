@@ -385,9 +385,10 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, jo
             val answerStep = if (turn.finished) steps.indexOfLast { it.say.isNotBlank() } else -1
             steps.forEachIndexed { i, step ->
                 // A workflow's steps, numbered (owner: "1. …, 2. …" for every step it runs).
-                if (step.label.isNotBlank()) Text(step.label, color = Color.Black, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
-                if (step.say.isNotBlank() && i != answerStep)
-                    Text(step.say, color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
+                if (step.label.isNotBlank()) androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(step.label, color = Color.Black, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold) }
+                if (step.say.isNotBlank() && i != answerStep) androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(step.say, color = Muted, fontSize = 14.sp, lineHeight = 19.sp) }
                 val outcomes = step.outcomes.ifEmpty { if (i == steps.lastIndex) turn.outcomes else emptyList() }
                 step.actions.forEachIndexed { j, a ->
                     // A web search opens in the browser from its chip (owner).
@@ -403,7 +404,8 @@ fun AnswerCard(turn: Turn, modifier: Modifier = Modifier, radius: Dp = 24.dp, jo
                     val weather = remember(all) { all.lastOrNull { it.ok && it.action == "weather.get" }?.data?.get("weather")
                         ?.let { runCatching { jav.brain.BrainJson.decodeFromJsonElement(jav.brain.Online.WeatherNow.serializer(), it) }.getOrNull() } }
                     if (weather != null) WeatherBadge(weather)
-                    if (answer.isNotBlank()) TypedText(turn.id, answer)
+                    // Selectable (owner: "select text from replies, on phone and on pc").
+                    if (answer.isNotBlank()) androidx.compose.foundation.text.selection.SelectionContainer { TypedText(turn.id, answer) }
                     // Places on a map, with their pills (owner).
                     val found = remember(all) { all.lastOrNull { it.ok && (it.action == "places.search" || it.action == "places.info") }?.data?.get("places")
                         ?.let { runCatching { jav.brain.BrainJson.decodeFromJsonElement(jav.brain.Places.Found.serializer(), it) }.getOrNull() } }

@@ -20,6 +20,8 @@ data class JavySettings(
     val openOnWake: Boolean = true,
     /** Which wake sound (Chime.sounds). */
     val wakeSound: String = "bells",
+    /** The wake sound's loudness, 0..1.5 (owner: a slider beside the voice's, up to 150 %). */
+    val chimeVolume: Float = 1f,
     /** The app's language (Strings.languages; "" = the system's). Picked in Settings on the phone; the PC follows the
      *  system's (owner's call). */
     val uiLanguage: String = "",
