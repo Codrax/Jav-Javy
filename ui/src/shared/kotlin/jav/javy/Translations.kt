@@ -388,6 +388,7 @@ internal val Romanian: Map<String, String> = mapOf(
     "Turned away from the microphone" to "Întors de la microfon",
     "A little louder" to "Puțin mai tare",
     "Follow-up window: off" to "Fereastra de continuare: oprită",
+    "Didn't quite catch that: say it once more" to "Nu am prins bine: mai spune o dată",
     "Step-by-step routines Jav runs for you" to "Rutine pas cu pas pe care Jav le rulează pentru tine",
     "Developed by {0}" to "Dezvoltat de {0}",
     "Contact" to "Contact",

@@ -304,3 +304,6 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   choices and buttons are wrapped by hand) scrolls itself into view and glows in the theme colour for ~3 s. The fast-task list and an
   ability card open themselves for their result. A new setting needs its line in `ENTRIES` (and a Findable when it isn't a Section /
   SwitchRow / PageRow).
+- Training, stricter (owner, 2026-12-28: "training still leaves a few failures, make it better"): the line is the lowest heard try
+  less 0.07 (it was the second-lowest less 0.05), and a weak try (barely heard, or under half the others' middle) is asked again
+  up to twice, the best of them counting (`WakeCalibration.weak`).

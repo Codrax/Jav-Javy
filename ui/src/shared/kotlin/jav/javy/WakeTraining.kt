@@ -110,7 +110,11 @@ internal fun WakeTrainingScreen(javy: Javy, onBack: () -> Unit) = Screen("Train 
 
     if (running) {
         // One try: wait a moment (the last words' tail), then until they spoke and went quiet, at most 7 s; the peak counts.
-        LaunchedEffect(index) {
+        // A weak try (barely heard, or far under the others) is said again, up to twice; the best of them counts (owner:
+        // "training still leaves a few failures, make it better").
+        var again by remember { mutableStateOf(0) }
+        var best by remember { mutableStateOf(0f) }
+        LaunchedEffect(index, again) {
             live = 0f; listening = false
             delay(600)
             listening = true
@@ -124,7 +128,9 @@ internal fun WakeTrainingScreen(javy: Javy, onBack: () -> Unit) = Screen("Train 
                 }
             }
             listening = false
-            peaks += peak
+            best = maxOf(best, peak)
+            if (again < 2 && WakeCalibration.weak(best, peaks.toList())) { again++; return@LaunchedEffect }
+            peaks += best; best = 0f; again = 0
             if (index + 1 >= PROMPTS.size) { running = false; resume() } else index++
         }
         Section("Try {0} of {1}".let { tr(it, index + 1, PROMPTS.size) }) {
@@ -132,6 +138,7 @@ internal fun WakeTrainingScreen(javy: Javy, onBack: () -> Unit) = Screen("Train 
             val (how, what) = PROMPTS[index]
             Text(tr(how), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
             Text("\u201C" + what.replace("{0}", name) + "\u201D", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 40.sp)
+            if (again > 0) Text(tr("Didn't quite catch that: say it once more"), color = Color(0xFFFFB74D), fontSize = 14.sp)
             Text(tr(if (listening) "Listening…" else "Get ready…"), color = Color.White.copy(alpha = 0.55f), fontSize = 13.sp)
             LinearProgressIndicator(progress = { live.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
                 color = if (live >= before) Color(0xFF4CAF50) else Color(0xFF6E56CF), trackColor = Color.White.copy(alpha = 0.1f))
