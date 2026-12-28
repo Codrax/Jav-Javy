@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -192,6 +193,16 @@ class Javy(
                 if (seen >= 0 && s.wakeCount > seen) { _wokeAt.value = System.currentTimeMillis(); runCatching { platform.onWake() } }
                 if (seen >= 0 && s.wakeCount > seen && settings.value.chime) runCatching { platform.playChime(settings.value.wakeSound) }
                 seen = s.wakeCount
+            }
+        }
+        // Music while Jav talks (owner: "it does not pause media and it does not lower media volume"; "it's hearing me a lot harder
+        // when I have music"): held from the wake through listening, thinking and the answer, not only while the voice plays.
+        scope.launch {
+            combine(vaSnapshot.map { it.state != jav.va.VaState.LISTENING }, brainState, output) { open, b, o ->
+                Triple(open, b == "thinking" || b == "acting" || b == "waiting", o)
+            }.distinctUntilChanged().collectLatest { (open, busy, o) ->
+                if (open || busy) o?.hold(true)
+                else { kotlinx.coroutines.delay(1_500); o?.hold(false) }   // a pause between listening and the answer isn't a gap
             }
         }
         // The device list is only refreshed while the brain works: look now and then (the Workflows tab follows the server).

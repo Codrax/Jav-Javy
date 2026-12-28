@@ -482,7 +482,10 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
             var thr by remember(va) { mutableStateOf(va.thresholdFor("jav")) }
             Text(tr("Wake word sensitivity: {0} %", ((1 - thr) * 100).toInt()), color = Color.White, fontSize = 15.sp)
             Slider(1 - thr, { thr = 1 - it }, valueRange = 0.05f..0.7f, onValueChangeFinished = {
-                val c = va.copy(wakeThreshold = thr, wakeThresholds = va.wakeThresholds.mapValues { thr } + ("jav" to thr))
+                // Every wake word (owner: "I said jay like 10 times and it heard me twice": the slider only moved "jav", the others
+                // kept their trained 0.6 / 0.7).
+                val labels = e.snapshot.value.wakeLabels + va.wakeThresholds.keys + "jav"
+                val c = va.copy(wakeThreshold = thr, wakeThresholds = labels.associateWith { thr })
                 e.updateConfig(c); javy.platform.saveVa(c)
             })
             var follow by remember(va) { mutableStateOf(va.continuationWindowMs / 1000f) }
