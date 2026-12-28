@@ -290,3 +290,9 @@ Models are read from the module repos (`--jav <dir>`, default `..`).
   Leave it / Lower the volume / Mute / Pause (Jav-Output `OutputConfig.music`, `MusicControl`: PC = pactl on other apps'
   streams + playerctl pause; phone = audio focus, no Mute there). Settings → Voice → Microphone (phone): Auto / Earbuds too /
   Phone (Jav-VPU-VoiceActivation `VaConfig.mic`). Reply text (answer, step labels and updates) is selectable (SelectionContainer).
+- **Wake word training** (owner, 2026-12-28: "a wizard in which you train it to hear the wake word on your voice, like in bixby … say
+  like 10 phrases"): Customize → Wake words → Train them on your voice (Page.WAKE_TRAINING, `WakeTraining.kt`). Pick a word, 10
+  prompts (normal, quieter, "Hey …", with a request, arm's length, quick, slow, turned away, louder, normal); waking is paused (every
+  word disabled in the running config only), each try's peak score is kept (until speech then 0.9 s of quiet, at most 7 s), and
+  `WakeCalibration` sets that word's threshold (`VaConfig.trainedThresholds`, saved only on Save; "Forget the training"). Words
+  trained this way ignore the sensitivity slider, which now sets every other word (it used to move "jav" only).

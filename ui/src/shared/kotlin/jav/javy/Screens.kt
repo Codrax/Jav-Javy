@@ -96,7 +96,7 @@ val JavyBackground = Color(0xFF0B0B10)
 private val Bg = JavyBackground
 internal val CardBg = Color(0xFF17171F)
 
-enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, IMAGE_MODELS, SPEECH_MODELS, WORKFLOWS, LOGS, ABILITIES, ADVANCED, DEVELOPER }
+enum class Page { HOME, SETTINGS, CUSTOMIZE, MODELS, IMAGE_MODELS, SPEECH_MODELS, WORKFLOWS, LOGS, ABILITIES, ADVANCED, DEVELOPER, WAKE_TRAINING }
 
 /** The dark theme every Javy screen uses. */
 @Composable
@@ -146,13 +146,15 @@ fun JavyApp(javy: Javy, modifier: Modifier = Modifier, blobTopOverride: Boolean?
                     Page.MODELS -> javy.platform.models?.let { ModelsScreen(javy, it, image = false) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
                     Page.IMAGE_MODELS -> javy.platform.models?.let { ModelsScreen(javy, it, image = true) { go(Page.SETTINGS) } } ?: run { go(Page.SETTINGS) }
                     Page.SPEECH_MODELS -> SpeechModelsScreen(javy) { go(Page.SETTINGS) }
-                    Page.CUSTOMIZE -> CustomizeScreen(javy, if (tabs) null else ({ go(if (settingsOnly) Page.SETTINGS else Page.HOME) }))
+                    Page.CUSTOMIZE -> CustomizeScreen(javy, if (tabs) null else ({ go(if (settingsOnly) Page.SETTINGS else Page.HOME) })) { go(Page.WAKE_TRAINING) }
+                    Page.WAKE_TRAINING -> WakeTrainingScreen(javy) { go(Page.CUSTOMIZE) }
                     // The phone goes home to show the run (owner).
                     Page.WORKFLOWS -> WorkflowsScreen(javy, if (tabs) null else ({ go(workflowsBack.takeIf { it != Page.WORKFLOWS } ?: Page.HOME) })) { if (tabs) go(Page.HOME) }
                 } }
             }
         }
-        val tab = if (current in setOf(Page.MODELS, Page.IMAGE_MODELS, Page.SPEECH_MODELS, Page.LOGS, Page.ABILITIES, Page.ADVANCED, Page.DEVELOPER)) Page.SETTINGS else current
+        val tab = if (current in setOf(Page.MODELS, Page.IMAGE_MODELS, Page.SPEECH_MODELS, Page.LOGS, Page.ABILITIES, Page.ADVANCED, Page.DEVELOPER)) Page.SETTINGS
+            else if (current == Page.WAKE_TRAINING) Page.CUSTOMIZE else current
         if (rail) Row(Modifier.fillMaxSize()) { JavyRail(tabList, tab) { go(it) }; Pages(Modifier.weight(1f).fillMaxHeight()) }
         else Column(Modifier.fillMaxSize()) {
             Pages(Modifier.weight(1f).fillMaxWidth())
@@ -481,6 +483,8 @@ private fun SettingsScreen(javy: Javy, onBack: (() -> Unit)?, onModels: (Page) -
         Section("Voice") {
             var thr by remember(va) { mutableStateOf(va.thresholdFor("jav")) }
             Text(tr("Wake word sensitivity: {0} %", ((1 - thr) * 100).toInt()), color = Color.White, fontSize = 15.sp)
+            if (va.trainedThresholds.isNotEmpty()) Text(tr("Words trained on your voice keep their own: {0}", va.trainedThresholds.keys.joinToString { wakeWordName(it) }),
+                color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp)
             Slider(1 - thr, { thr = 1 - it }, valueRange = 0.05f..0.7f, onValueChangeFinished = {
                 // Every wake word (owner: "I said jay like 10 times and it heard me twice": the slider only moved "jav", the others
                 // kept their trained 0.6 / 0.7).
@@ -889,7 +893,7 @@ internal fun PageRow(title: String, sub: String, onClick: () -> Unit) =
 // ---------------------------------------------------------------------------------------------------- Customize
 
 @Composable
-private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Customize", onBack) {
+private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?, onTrain: () -> Unit) = Screen("Customize", onBack) {
     val s by javy.settings.collectAsState()
     val brain by javy.brain.collectAsState()
     val vaEngine by javy.va.collectAsState()
@@ -1037,6 +1041,9 @@ private fun CustomizeScreen(javy: Javy, onBack: (() -> Unit)?) = Screen("Customi
                     e.updateConfig(c); javy.platform.saveVa(c)
                 }
             }
+            // Wake word training (owner: "a wizard in which you train it to hear the wake word on your voice, like in bixby").
+            PageRow(tr("Train them on your voice"), if (va.trainedThresholds.isEmpty()) tr("Say a wake word 10 times so Jav hears you better")
+                else tr("Trained: {0}", va.trainedThresholds.keys.joinToString { wakeWordName(it) }), onTrain)
         }
     }
 
